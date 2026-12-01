@@ -772,7 +772,7 @@ export default {
       return proxy(request, 'jhn-finance-home.vercel.app')
     }
     if (url.hostname === 'bc.jhnfinance.net') {
-      return proxy(request, 'jhn-finance-home.vercel.app')
+      return proxy(request, 'b2-c-search-intelligence.vercel.app')
     }
 
     // Route Corporate AI Agent subdomain to its Vercel backend.
