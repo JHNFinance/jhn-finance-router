@@ -688,12 +688,16 @@ async function handleEmailRoute(request, env) {
     };
 
     const appsScriptUrl = env.GOOGLE_SCRIPT_URL;
+    // If the secret is just a Script ID (no protocol), construct the full Web App URL
+    const appsScriptFullUrl = appsScriptUrl && !appsScriptUrl.includes('://')
+      ? `https://script.google.com/macros/s/${appsScriptUrl}/exec`
+      : appsScriptUrl;
     const smtpApiUrl = env.SMTP_API_URL;
     const smtpApiKey = env.SMTP_API_KEY;
 
     let sendResult;
-    if (appsScriptUrl) {
-      sendResult = await sendViaAppsScript(appsScriptUrl, [emailPayload]);
+    if (appsScriptFullUrl) {
+      sendResult = await sendViaAppsScript(appsScriptFullUrl, [emailPayload]);
     } else if (smtpApiUrl) {
       sendResult = await sendViaSmtpApi(smtpApiUrl, smtpApiKey, [emailPayload]);
     } else {
