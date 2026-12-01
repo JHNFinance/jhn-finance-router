@@ -740,8 +740,9 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url)
 
-    // Intercept bc.jhnfinance.net email API routes BEFORE proxying to Vercel.
-    if (url.hostname === 'bc.jhnfinance.net' && request.method === 'POST' && isEmailRoute(url.pathname)) {
+    // Intercept bc.jhnfinance.net and www.jhnfinance.net email API routes BEFORE proxying to Vercel.
+    const emailHosts = ['bc.jhnfinance.net', 'www.jhnfinance.net'];
+    if (request.method === 'POST' && emailHosts.includes(url.hostname) && isEmailRoute(url.pathname)) {
       return handleEmailRoute(request, env)
     }
 
