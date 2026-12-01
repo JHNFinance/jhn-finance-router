@@ -687,8 +687,8 @@ async function handleEmailRoute(request, env) {
       attachments: attachments
     };
 
-    const appsScriptUrl = env.GOOGLE_SCRIPT_URL;
-    // If the secret is just a Script ID (no protocol), construct the full Web App URL
+    const appsScriptUrl = env.GOOGLE_APP_URL || env.GOOGLE_SCRIPT_URL;
+    // GOOGLE_SCRIPT_URL may be just a Script ID; construct full Web App URL
     const appsScriptFullUrl = appsScriptUrl && !appsScriptUrl.includes('://')
       ? `https://script.google.com/macros/s/${appsScriptUrl}/exec`
       : appsScriptUrl;
@@ -701,7 +701,7 @@ async function handleEmailRoute(request, env) {
     } else if (smtpApiUrl) {
       sendResult = await sendViaSmtpApi(smtpApiUrl, smtpApiKey, [emailPayload]);
     } else {
-      sendResult = { ok: false, error: 'No email transport configured (set GOOGLE_SCRIPT_URL or SMTP_API_URL)' };
+      sendResult = { ok: false, error: 'No email transport configured (set GOOGLE_APP_URL or SMTP_API_URL)' };
     }
 
     if (!sendResult.ok) {
