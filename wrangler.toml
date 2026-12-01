@@ -1,9 +1,15 @@
-{
-  "name": "jhn-finance-router",
-  "main": "src/index.ts",
-  "compatibility_date": "2026-11-01",
-  "compatibility_flags": ["nodejs_compat"],
-  "observability": {
-    "enabled": true
-  }
-}
+name = "jhn-finance-router"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[observability]
+enabled = true
+
+# Route /api/email/* from the B2C domain to this Worker.
+# TODO: Replace "b2c.jhnfinance.net" with your actual B2C domain and
+# "jhnfinance.net" with your Cloudflare zone name.
+[[routes]]
+pattern = "b2c.jhnfinance.net/api/email/*"
+zone_name = "jhnfinance.net"
