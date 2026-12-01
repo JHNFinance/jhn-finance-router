@@ -593,6 +593,14 @@ async function handleUploadImage(request, env) {
 }
 
 async function handleEmailRoute(request, env) {
+  const url = new URL(request.url);
+  const pathname = url.pathname;
+
+  // Handle image upload (returns base64 dataUrl as the URL — no storage needed)
+  if (pathname === '/api/email/upload-image' || pathname.startsWith('/api/email/upload-image/')) {
+    return handleUploadImage(request, env);
+  }
+
   let body;
   try {
     body = await request.json();
