@@ -769,7 +769,7 @@ export default {
 
     // Route B2B / B2C Intelligence subdomains to their Vercel backends.
     if (url.hostname === 'bb.jhnfinance.net') {
-      return proxy(request, 'jhn-finance-home.vercel.app')
+      return proxy(request, 'b2-b-search-intelligence.vercel.app')
     }
     if (url.hostname === 'bc.jhnfinance.net') {
       return proxy(request, 'b2-c-search-intelligence.vercel.app')
