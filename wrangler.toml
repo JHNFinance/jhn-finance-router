@@ -7,9 +7,7 @@ workers_dev = true
 [observability]
 enabled = true
 
-# Route /api/email/* from the B2C domain to this Worker.
-# TODO: Replace "b2c.jhnfinance.net" with your actual B2C domain and
-# "jhnfinance.net" with your Cloudflare zone name.
+# Route /api/email/* from bc.jhnfinance.net to this Worker.
 [[routes]]
-pattern = "b2c.jhnfinance.net/api/email/*"
+pattern = "bc.jhnfinance.net/api/email/*"
 zone_name = "jhnfinance.net"
