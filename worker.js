@@ -115,7 +115,7 @@ function buildSenderAccounts(env) {
   );
 
   // Numbered accounts 1..10
-  for (let i = 1; i <= 10; i++) {
+  for (let i = 1; i <= 14; i++) {
     const user = env[`SMTP_FROM_EMAIL_${i}`] ||
                  env[`SMTP_FROM_${i}`] ||
                  env[`FROM_EMAIL_${i}`] ||
@@ -618,6 +618,240 @@ async function handleEmailRoute(request, env) {
     });
   }
 
+  // Build sender accounts from env (14-sender rotation with App Password mapping)
+  const senderAccounts = buildSenderAccounts(env);
+
+  // ============================================================================
+  // SEND-TEST format: { recipientEmail, senderEmail, testAllSenders, testRotation, rotationCount, template, leadSample }
+  // ============================================================================
+  if (body.recipientEmail || body.testAllSenders || body.testRotation) {
+    const recipientEmail = (body.recipientEmail || 'insurance@jhnfinance.net').trim().toLowerCase();
+    const template = body.template || {};
+    const leadSample = body.leadSample || {};
+    const results = [];
+
+    if (!recipientEmail.includes('@')) {
+      return new Response(JSON.stringify({ error: 'Invalid recipient email' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+
+    // Multi-sender test: send one email from ALL 14 sender domains sequentially
+    if (body.testAllSenders) {
+      const validSenders = senderAccounts.filter(a => a.pass && a.pass.trim().length > 0);
+      if (validSenders.length === 0) {
+        return new Response(JSON.stringify({ error: 'No sender accounts with passwords configured' }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
+
+      for (let i = 0; i < validSenders.length; i++) {
+        const account = validSenders[i];
+        const senderName = account.name || 'Jacob Hollingsworth | JHN Finance';
+        const replyTo = account.email;
+
+        const htmlContent = renderJhnEmailHtml(leadSample, template || {}, true);
+        let subject = (template.subject || 'Making the Right Move for Your Home This Season | JHN Finance');
+        subject = subject
+          .replace(/{{homeAddress}}/g, leadSample.homeAddress || leadSample.address || leadSample.companyName || 'your home')
+          .replace(/{{address}}/g, leadSample.homeAddress || leadSample.address || leadSample.companyName || 'your home')
+          .replace(/{{companyName}}/g, leadSample.homeAddress || leadSample.address || leadSample.companyName || 'your home')
+          .replace(/{{contactName}}/g, leadSample.primaryContact?.name || 'Homeowner')
+          .replace(/{{name}}/g, leadSample.primaryContact?.name || 'Homeowner')
+          .replace(/{{city}}/g, leadSample.city || 'Maple Grove')
+          .replace(/{{county}}/g, leadSample.county || 'Hennepin County');
+
+        const emailPayload = {
+          to: recipientEmail,
+          from: `"${senderName}" <${account.email}>`,
+          replyTo: replyTo,
+          subject,
+          html: htmlContent,
+          attachments: body.attachments || []
+        };
+
+        const appsScriptUrl = env.GOOGLE_APP_URL || env.GOOGLE_SCRIPT_URL;
+        const appsScriptFullUrl = appsScriptUrl && !appsScriptUrl.includes('://')
+          ? `https://script.google.com/macros/s/${appsScriptUrl}/exec`
+          : appsScriptUrl;
+        const smtpApiUrl = env.SMTP_API_URL;
+        const smtpApiKey = env.SMTP_API_KEY;
+
+        let sendResult;
+        if (appsScriptFullUrl) {
+          sendResult = await sendViaAppsScript(appsScriptFullUrl, [emailPayload]);
+        } else if (smtpApiUrl) {
+          sendResult = await sendViaSmtpApi(smtpApiUrl, smtpApiKey, [emailPayload]);
+        } else {
+          sendResult = { ok: false, error: 'No email transport configured (set GOOGLE_APP_URL or SMTP_API_URL)' };
+        }
+
+        if (!sendResult.ok) {
+          results.push({
+            sender: account.email,
+            recipient: recipientEmail,
+            success: false,
+            error: sendResult.error || 'SMTP transmission failure'
+          });
+        } else {
+          results.push({
+            sender: account.email,
+            recipient: recipientEmail,
+            success: true,
+            message: `Delivered via SMTP (${account.email})`
+          });
+        }
+      }
+
+      const passed = results.filter(r => r.success).length;
+      return new Response(
+        JSON.stringify({ success: passed > 0, results, total: validSenders.length, passed }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Rotation test: send N sequential emails across rotating sender domains
+    if (body.testRotation) {
+      const rotationCount = Math.min(Math.max(body.rotationCount || senderAccounts.length, 1), senderAccounts.length);
+      const validSenders = senderAccounts.filter(a => a.pass && a.pass.trim().length > 0);
+      if (validSenders.length === 0) {
+        return new Response(JSON.stringify({ error: 'No sender accounts with passwords configured' }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
+
+      for (let i = 0; i < rotationCount; i++) {
+        const account = validSenders[i % validSenders.length];
+        const senderName = account.name || 'Jacob Hollingsworth | JHN Finance';
+        const replyTo = account.email;
+
+        const htmlContent = renderJhnEmailHtml(leadSample, template || {}, true);
+        let subject = (template.subject || 'Making the Right Move for Your Home This Season | JHN Finance');
+        subject = subject
+          .replace(/{{homeAddress}}/g, leadSample.homeAddress || leadSample.address || leadSample.companyName || 'your home')
+          .replace(/{{address}}/g, leadSample.homeAddress || leadSample.address || leadSample.companyName || 'your home')
+          .replace(/{{companyName}}/g, leadSample.homeAddress || leadSample.address || leadSample.companyName || 'your home')
+          .replace(/{{contactName}}/g, leadSample.primaryContact?.name || 'Homeowner')
+          .replace(/{{name}}/g, leadSample.primaryContact?.name || 'Homeowner')
+          .replace(/{{city}}/g, leadSample.city || 'Maple Grove')
+          .replace(/{{county}}/g, leadSample.county || 'Hennepin County');
+
+        const emailPayload = {
+          to: recipientEmail,
+          from: `"${senderName}" <${account.email}>`,
+          replyTo: replyTo,
+          subject,
+          html: htmlContent,
+          attachments: body.attachments || []
+        };
+
+        const appsScriptUrl = env.GOOGLE_APP_URL || env.GOOGLE_SCRIPT_URL;
+        const appsScriptFullUrl = appsScriptUrl && !appsScriptUrl.includes('://')
+          ? `https://script.google.com/macros/s/${appsScriptUrl}/exec`
+          : appsScriptUrl;
+        const smtpApiUrl = env.SMTP_API_URL;
+        const smtpApiKey = env.SMTP_API_KEY;
+
+        let sendResult;
+        if (appsScriptFullUrl) {
+          sendResult = await sendViaAppsScript(appsScriptFullUrl, [emailPayload]);
+        } else if (smtpApiUrl) {
+          sendResult = await sendViaSmtpApi(smtpApiUrl, smtpApiKey, [emailPayload]);
+        } else {
+          sendResult = { ok: false, error: 'No email transport configured (set GOOGLE_APP_URL or SMTP_API_URL)' };
+        }
+
+        if (!sendResult.ok) {
+          results.push({
+            sender: account.email,
+            recipient: recipientEmail,
+            success: false,
+            error: sendResult.error || 'SMTP transmission failure'
+          });
+        } else {
+          results.push({
+            sender: account.email,
+            recipient: recipientEmail,
+            success: true,
+            message: `Delivered via SMTP (${account.email})`
+          });
+        }
+      }
+
+      const passed = results.filter(r => r.success).length;
+      return new Response(
+        JSON.stringify({ success: passed > 0, results, total: rotationCount, passed }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // Single send test: one email from the specified sender
+    let account = null;
+    if (body.senderEmail) {
+      account = senderAccounts.find(a => a.email === normalizeOfficialSenderEmail(body.senderEmail)) || senderAccounts[0] || null;
+    } else {
+      account = senderAccounts[0] || null;
+    }
+
+    const effectiveSender = account ? account.email : PRIMARY_AUTHORIZED_EMAIL;
+    const senderName = template.senderName || (account ? account.name : 'Jacob Hollingsworth | JHN Finance');
+    const replyTo = template.replyToEmail || effectiveSender;
+
+    const htmlContent = renderJhnEmailHtml(leadSample, template || {}, true);
+    let subject = (template.subject || 'Making the Right Move for Your Home This Season | JHN Finance');
+    subject = subject
+      .replace(/{{homeAddress}}/g, leadSample.homeAddress || leadSample.address || leadSample.companyName || 'your home')
+      .replace(/{{address}}/g, leadSample.homeAddress || leadSample.address || leadSample.companyName || 'your home')
+      .replace(/{{companyName}}/g, leadSample.homeAddress || leadSample.address || leadSample.companyName || 'your home')
+      .replace(/{{contactName}}/g, leadSample.primaryContact?.name || 'Homeowner')
+      .replace(/{{name}}/g, leadSample.primaryContact?.name || 'Homeowner')
+      .replace(/{{city}}/g, leadSample.city || 'Maple Grove')
+      .replace(/{{county}}/g, leadSample.county || 'Hennepin County');
+
+    const emailPayload = {
+      to: recipientEmail,
+      from: `"${senderName}" <${effectiveSender}>`,
+      replyTo: normalizeOfficialSenderEmail(replyTo),
+      subject,
+      html: htmlContent,
+      attachments: body.attachments || []
+    };
+
+    const appsScriptUrl = env.GOOGLE_APP_URL || env.GOOGLE_SCRIPT_URL;
+    const appsScriptFullUrl = appsScriptUrl && !appsScriptUrl.includes('://')
+      ? `https://script.google.com/macros/s/${appsScriptUrl}/exec`
+      : appsScriptUrl;
+    const smtpApiUrl = env.SMTP_API_URL;
+    const smtpApiKey = env.SMTP_API_KEY;
+
+    let sendResult;
+    if (appsScriptFullUrl) {
+      sendResult = await sendViaAppsScript(appsScriptFullUrl, [emailPayload]);
+    } else if (smtpApiUrl) {
+      sendResult = await sendViaSmtpApi(smtpApiUrl, smtpApiKey, [emailPayload]);
+    } else {
+      sendResult = { ok: false, error: 'No email transport configured (set GOOGLE_APP_URL or SMTP_API_URL)' };
+    }
+
+    if (!sendResult.ok) {
+      return new Response(
+        JSON.stringify({ success: false, error: sendResult.error || 'SMTP transmission failure', senderUsed: effectiveSender }),
+        { status: 502, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    return new Response(
+      JSON.stringify({ success: true, recipient: recipientEmail, senderUsed: effectiveSender, message: `Delivered via SMTP (${effectiveSender})` }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  }
+
+  // ============================================================================
+  // SEND-BATCH format: { template, leads, rotateSenders, pacingDelayMs, ... }
+  // ============================================================================
   const template = body.template;
   const leads = body.leads || [];
   const rotateSenders = Boolean(body.rotateSenders);
@@ -631,9 +865,6 @@ async function handleEmailRoute(request, env) {
       headers: { 'Content-Type': 'application/json' }
     });
   }
-
-  // Build sender accounts from env (14-sender rotation with App Password mapping)
-  const senderAccounts = buildSenderAccounts(env);
 
   const logs = [];
   let sentCount = 0;
@@ -696,7 +927,6 @@ async function handleEmailRoute(request, env) {
     };
 
     const appsScriptUrl = env.GOOGLE_APP_URL || env.GOOGLE_SCRIPT_URL;
-    // GOOGLE_SCRIPT_URL may be just a Script ID; construct full Web App URL
     const appsScriptFullUrl = appsScriptUrl && !appsScriptUrl.includes('://')
       ? `https://script.google.com/macros/s/${appsScriptUrl}/exec`
       : appsScriptUrl;
