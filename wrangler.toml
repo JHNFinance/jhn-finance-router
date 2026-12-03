@@ -4,9 +4,6 @@ compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 
-[observability]
-enabled = true
-
 # Route /api/email/* from bc.jhnfinance.net and www.jhnfinance.net to this Worker.
 [[routes]]
 pattern = "bc.jhnfinance.net/api/email/*"

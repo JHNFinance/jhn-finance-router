@@ -7,11 +7,13 @@
  * Passing the original request copies Host: www.jhnfinance.net → Vercel 404.
  */
 
+import { connect as tlsConnect } from 'tls';
+
 // ============================================================================
 // 14-Sender Account Configuration (ported from Next.js server.ts)
 // ============================================================================
 
-const PRIMARY_AUTHORIZED_EMAIL = 'insurance@jhnflife.net';
+const PRIMARY_AUTHORIZED_EMAIL = 'insurance@jhnfinance.net';
 const SECONDARY_AUTHORIZED_EMAIL = 'insurance@jhnfhealth.net';
 const TERTIARY_AUTHORIZED_EMAIL = 'jhnfinance@jacobhollingsworth.net';
 
@@ -50,6 +52,64 @@ function cleanEmailString(raw) {
   return (raw || '').trim().replace(/^["']|["']$/g, '').trim().toLowerCase();
 }
 
+function isYahooDomain(email) {
+  const domain = (email || '').split('@')[1] || '';
+  const yahooDomains = ['yahoo.com', 'ymail.com', 'rocketmail.com', 'yahoo.co.uk', 'yahoo.ca', 'yahoo.com.au', 'yahoo.co.nz', 'yahoo.fr', 'yahoo.de', 'yahoo.it', 'yahoo.es', 'yahoo.in', 'yahoo.sg', 'yahoo.ph', 'yahoo.com.hk', 'yahoo.com.tw', 'yahoo.com.br', 'yahoo.co.jp', 'yahoo.com.mx', 'yahoo.co.za', 'yahoo.com.ar', 'yahoo.com.cl', 'yahoo.com.pe', 'yahoo.com.co', 'yahoo.com.ve', 'yahoo.com.ec', 'yahoo.com.do', 'yahoo.com.pr', 'yahoo.com.uy', 'yahoo.com.py', 'yahoo.com.gt', 'yahoo.com.sv', 'yahoo.com.hn', 'yahoo.com.ni', 'yahoo.com.cr', 'yahoo.com.pa', 'yahoo.com.gd', 'yahoo.com.jm', 'yahoo.com.tt', 'yahoo.com.bb', 'yahoo.com.bs', 'yahoo.com.bm', 'yahoo.com.ag', 'yahoo.com.kn', 'yahoo.com.lc', 'yahoo.com.vc', 'yahoo.com.dm', 'yahoo.com.bz', 'yahoo.com.tt', 'yahoo.com.bh', 'yahoo.com.kw', 'yahoo.com.om', 'yahoo.com.qa', 'yahoo.com.sa', 'yahoo.com.ae', 'yahoo.com.ye', 'yahoo.com.iq', 'yahoo.com.jo', 'yahoo.com.lb', 'yahoo.com.sy', 'yahoo.com.israel', 'yahoo.com.tr', 'yahoo.com.gr', 'yahoo.com.cy', 'yahoo.com.mt', 'yahoo.com.is', 'yahoo.com.li', 'yahoo.com.mc', 'yahoo.com.sm', 'yahoo.com.va', 'yahoo.com.ad', 'yahoo.com.mc', 'yahoo.com.sm', 'yahoo.com.va', 'yahoo.com.ad', 'y7mail.com', 'yahoofs.com'];
+  return yahooDomains.includes(domain);
+}
+
+function isJacobhollingsworthDomain(email) {
+  const domain = (email || '').split('@')[1] || '';
+  return domain === 'jacobhollingsworth.net';
+}
+
+function buildCandidateUsers(accountEmail, env) {
+  const candidates = new Set();
+  const domain = accountEmail.split('@')[1] || '';
+  candidates.add(accountEmail);
+
+  if (domain === 'jacobhollingsworth.net' || accountEmail === TERTIARY_AUTHORIZED_EMAIL) {
+    [
+      env.GOOGLE_ROOT_EMAIL_2,
+      env.ROOT_EMAIL_2,
+      env.JACOB_ROOT_EMAIL,
+      env.TERTIARY_ROOT_EMAIL,
+      env.GOOGLE_EMAIL_2,
+      env.GMAIL_USER_2,
+      env.SMTP_USER_2,
+      env.JACOB_EMAIL,
+      env.TERTIARY_EMAIL,
+      'jhncorp@jacobhollingsworth.net',
+      'jhnfinance@jacobhollingsworth.net',
+      'jhollingsworth@jacobhollingsworth.net',
+      'jacob@jacobhollingsworth.net',
+      TERTIARY_AUTHORIZED_EMAIL
+    ].forEach(u => { if (u) candidates.add(cleanEmailString(u)); });
+  } else {
+    [
+      env.GOOGLE_ROOT_EMAIL,
+      env.ROOT_EMAIL,
+      env.PRIMARY_ROOT_EMAIL,
+      env.GOOGLE_ROOT_EMAIL_2,
+      env.ROOT_EMAIL_2,
+      env.GOOGLE_EMAIL,
+      env.GMAIL_USER,
+      env.SMTP_USER,
+      env.GOOGLE_USER,
+      env.EMAIL_USER,
+      env.SMTP_FROM_EMAIL,
+      env.SECONDARY_ROOT_EMAIL,
+      env.HEALTH_ROOT_EMAIL,
+      env.SECONDARY_EMAIL,
+      PRIMARY_AUTHORIZED_EMAIL,
+      SECONDARY_AUTHORIZED_EMAIL,
+      accountEmail
+    ].forEach(u => { if (u) candidates.add(cleanEmailString(u)); });
+  }
+
+  return [...candidates].filter(u => Boolean(u && u.includes('@')));
+}
+
 function isLegacyJhnFinanceDomain(raw) {
   return Boolean(raw && /@jhnfinance\.net\b/i.test(String(raw)));
 }
@@ -74,34 +134,9 @@ function buildSenderAccounts(env) {
 
   // Password resolution (ported from getAllConfiguredSenderAccounts)
   const primaryAppPass = cleanPassword(
-    env.GOOGLE_APP_PASSWORD ||
-    env.GOOGLE_APP_PASS ||
-    env.GMAIL_APP_PASS ||
-    env.SMTP_PASS ||
-    env.SMTP_PASSWORD ||
-    env.EMAIL_PASSWORD ||
-    env.SENDER_PASSWORD ||
-    env.YAHOO_APP_PASSWORD ||
-    ''
-  );
-
-  const secPass = cleanPassword(
-    env.SECONDARY_APP_PASSWORD ||
-    env.SECONDARY_APP_PASS ||
-    env.SECONDARY_PASSWORD ||
-    env.GOOGLE_APP_PASSWORD_SECONDARY ||
-    env.HEALTH_APP_PASSWORD ||
-    env.JHNFHEALTH_PASSWORD ||
-    env.EXCLUSIVES_APP_PASSWORD ||
-    primaryAppPass ||
-    ''
-  );
-
-  const rawGoogleAppPass2 = cleanPassword(
     env.GOOGLE_APP_PASSWORD_2 ||
     env.GOOGLE_APP_PASS_2 ||
     env.GMAIL_APP_PASS_2 ||
-    env.SMTP_APP_PASSWORD_2 ||
     env.SMTP_PASS_2 ||
     env.SMTP_PASSWORD_2 ||
     env.EMAIL_PASSWORD_2 ||
@@ -111,6 +146,20 @@ function buildSenderAccounts(env) {
     env.TERTIARY_APP_PASSWORD ||
     env.FUSION_APP_PASSWORD ||
     env.JHNNET_APP_PASSWORD ||
+    ''
+  );
+
+  const secPass = primaryAppPass;
+
+  const rawGoogleAppPass2 = cleanPassword(
+    env.GOOGLE_APP_PASSWORD ||
+    env.GOOGLE_APP_PASS ||
+    env.GMAIL_APP_PASS ||
+    env.SMTP_PASS ||
+    env.SMTP_PASSWORD ||
+    env.EMAIL_PASSWORD ||
+    env.SENDER_PASSWORD ||
+    env.YAHOO_APP_PASSWORD ||
     ''
   );
 
@@ -232,16 +281,37 @@ function buildSenderAccounts(env) {
 
   // Additional shared senders
   for (const s of ADDITIONAL_SHARED_SENDERS) {
-    const isHealth = s.domain.includes('jhnfhealth');
     accounts.push({
       id: s.id,
       email: s.email,
       name: defaultSenderName,
       domain: s.domain,
       user: s.email,
-      pass: isHealth ? secPass : primaryAppPass,
+      pass: primaryAppPass,
       isDefault: false
     });
+  }
+
+  // Warmup-only accounts (domain warm up campaigns only — excluded from regular rotation)
+  const warmupAccounts = [
+    { email: 'fusionhahaha@gmail.com', pass: env.FUSION_APP_PASSWORD },
+    { email: 'jacobhollingsworth.net@gmail.com', pass: env.JHNNET_APP_PASSWORD },
+    { email: 'jlatimer94@yahoo.com', pass: env.YAHOO_APP_PASSWORD }
+  ];
+  for (const wa of warmupAccounts) {
+    const pass = cleanPassword(wa.pass);
+    if (pass) {
+      accounts.push({
+        id: `warmup_${wa.email.replace(/[^a-z0-9]/gi, '_')}`,
+        email: wa.email.toLowerCase(),
+        name: defaultSenderName,
+        domain: wa.email.split('@')[1],
+        user: wa.email,
+        pass: pass,
+        isDefault: false,
+        isWarmup: true
+      });
+    }
   }
 
   return accounts;
@@ -249,9 +319,9 @@ function buildSenderAccounts(env) {
 
 function getNextRotatedSenderAccount(accounts) {
   const validAccounts = accounts.filter(a =>
-    a.pass && a.pass.trim().length > 0 && !isLegacyJhnFinanceDomain(a.email)
+    !a.isWarmup && a.pass && a.pass.trim().length > 0 && !isLegacyJhnFinanceDomain(a.email)
   );
-  const pool = validAccounts.length > 0 ? validAccounts : accounts.filter(a => !isLegacyJhnFinanceDomain(a.email));
+  const pool = validAccounts.length > 0 ? validAccounts : accounts.filter(a => !a.isWarmup && !isLegacyJhnFinanceDomain(a.email));
   if (pool.length === 0) return null;
   const account = pool[senderRotationIndex % pool.length];
   senderRotationIndex = (senderRotationIndex + 1) % pool.length;
@@ -316,13 +386,21 @@ function renderJhnEmailHtml(lead, template, isSmtp = false) {
   const ctaUrl = template.ctaUrl || 'https://exchange.jhnfinance.net/mortgage';
   const bottomBtnText = resolve(template.bottomButtonText || template.ctaText || 'Review Your Hennepin County Rate Options');
 
-  const showBanner1 = template.includeBanner1 !== false;
-  const showBanner2 = template.includeBanner2 !== false;
+  const showBanner1 = template.includeBanner1 !== false && Boolean(template.banner1Url);
+  const showBanner2 = template.includeBanner2 !== false && Boolean(template.banner2Url);
 
-  const banner1Src = showBanner1 ? (template.banner1Url || '/images/mortgage-protection-1.jpg') : '';
-  const banner2Src = showBanner2 ? (template.banner2Url || '/images/mortgage-protection-2.jpg') : '';
+  // Use CID references for MIME attachments when banner URL is a data URL; otherwise use direct URL
+  const banner1Cid = showBanner1 ? 'mortgageBanner1' : null;
+  const banner2Cid = showBanner2 ? 'mortgageBanner2' : null;
 
-  return `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+  const banner1Src = showBanner1
+    ? (template.banner1Url.startsWith('data:') ? `cid:${banner1Cid}` : template.banner1Url)
+    : null;
+  const banner2Src = showBanner2
+    ? (template.banner2Url.startsWith('data:') ? `cid:${banner2Cid}` : template.banner2Url)
+    : null;
+
+  return `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
@@ -476,23 +554,482 @@ function renderJhnEmailHtml(lead, template, isSmtp = false) {
 }
 
 // ============================================================================
-// SMTP Transport (Apps Script relay or SMTP API)
+// SMTP Transport (Direct SMTP via Node.js TLS on port 465)
 // ============================================================================
 
-async function sendViaAppsScript(url, emails) {
-  try {
-    const resp = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ emails })
+// Wraps a TLS socket for promise-based, line-by-line SMTP I/O
+class SmtpSocket {
+  constructor(socket) {
+    this.socket = socket;
+    this.buffer = '';
+    this.pending = [];
+    this.destroyed = false;
+
+    socket.setEncoding('utf8');
+    socket.on('data', (chunk) => {
+      this.buffer += chunk;
+      this.drain();
     });
-    if (!resp.ok) {
-      return { ok: false, error: `Apps Script returned ${resp.status}` };
+    socket.on('error', (err) => {
+      this.destroyed = true;
+      const p = this.pending.shift();
+      if (p) p.reject(err);
+    });
+    socket.on('end', () => {
+      this.destroyed = true;
+      const p = this.pending.shift();
+      if (p) p.reject(new Error('SMTP socket closed unexpectedly'));
+    });
+    socket.on('close', () => {
+      this.destroyed = true;
+      const p = this.pending.shift();
+      if (p) p.reject(new Error('SMTP socket closed'));
+    });
+  }
+
+  drain() {
+    while (this.buffer.includes('\n') && this.pending.length > 0) {
+      const idx = this.buffer.indexOf('\n');
+      const line = this.buffer.slice(0, idx);
+      this.buffer = this.buffer.slice(idx + 1);
+      const p = this.pending.shift();
+      p.resolve(line);
     }
-    const data = await resp.json().catch(() => ({}));
-    return { ok: true, ...data };
+  }
+
+  readLine() {
+    return new Promise((resolve, reject) => {
+      this.pending.push({ resolve, reject });
+      this.drain();
+    });
+  }
+
+  async readResponse() {
+    let line = await this.readLine();
+    while (line.length >= 4 && line[3] === '-') {
+      line = await this.readLine();
+    }
+    return line;
+  }
+
+  send(cmd) {
+    return new Promise((resolve, reject) => {
+      this.socket.write(cmd + '\r\n', (err) => {
+        if (err) reject(err); else resolve();
+      });
+    });
+  }
+
+  end() {
+    try { this.socket.end(); } catch {}
+  }
+}
+
+// ============================================================================
+// Multipart/related MIME builder (matches Next.js nodemailer pattern)
+// Keeps HTML under 20KB by attaching images as separate MIME parts with CID refs
+// ============================================================================
+
+const CRLF = '\r\n';
+
+function wrapBase64(b64) {
+  return b64.match(/.{1,76}/g)?.join(CRLF) || b64;
+}
+
+function buildMultipartMimeMessage(emailPayload, template) {
+  const boundary = `----JHNBoundary_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+  const parts = [];
+
+  // Part 1: HTML body (base64-encoded, cid: references for images)
+  const html = emailPayload.html || '';
+  const htmlB64 = Buffer.from(html, 'utf8').toString('base64');
+  parts.push([
+    'Content-Type: text/html; charset="UTF-8"',
+    'Content-Transfer-Encoding: base64',
+    '',
+    wrapBase64(htmlB64)
+  ].join(CRLF));
+
+  // Build full attachment list: explicit attachments + template-based image URLs
+  const attachments = emailPayload.attachments || [];
+  const allAttachments = [...attachments];
+
+  // Add template-based image URLs as attachments with fixed CIDs matching HTML template
+  if (template) {
+    if (template.banner1Url && template.banner1Url.startsWith('data:')) {
+      allAttachments.push({ dataUrl: template.banner1Url, filename: 'mortgageBanner1.jpg', cid: 'mortgageBanner1' });
+    }
+    if (template.banner2Url && template.banner2Url.startsWith('data:')) {
+      allAttachments.push({ dataUrl: template.banner2Url, filename: 'mortgageBanner2.jpg', cid: 'mortgageBanner2' });
+    }
+  }
+
+  const CID_MAP = { 0: 'mortgageBanner1', 1: 'mortgageBanner2' };
+  for (let idx = 0; idx < allAttachments.length; idx++) {
+    const att = allAttachments[idx];
+    if (!att) continue;
+
+    let base64Data, mimeType, filename, cid, disposition;
+
+    // Handle data URL attachments (inline images from templates)
+    if (att.dataUrl) {
+      const match = att.dataUrl.match(/^data:(image\/[^;]+);base64,([\s\S]+)$/i);
+      if (!match) continue;
+      mimeType = match[1].toLowerCase();
+      base64Data = match[2].replace(/\s+/g, '');
+      filename = att.filename || 'image.jpg';
+      cid = att.cid || CID_MAP[idx] || filename.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+      disposition = 'inline';
+    }
+    // Handle base64 content attachments (raw file attachments from JSON POST)
+    else if (att.content) {
+      base64Data = typeof att.content === 'string' ? att.content.replace(/\s+/g, '') : Buffer.from(att.content).toString('base64');
+      mimeType = att.contentType || 'application/octet-stream';
+      filename = att.filename || 'attachment';
+      cid = undefined;
+      disposition = 'attachment';
+    } else {
+      continue;
+    }
+
+    parts.push([
+      `Content-Type: ${mimeType}; name="${filename}"`,
+      'Content-Transfer-Encoding: base64',
+      `Content-Disposition: ${disposition}; filename="${filename}"`,
+      cid ? `Content-ID: <${cid}>` : '',
+      '',
+      wrapBase64(base64Data)
+    ].filter(Boolean).join(CRLF));
+  }
+
+  // Top-level headers (go before the blank line in SMTP DATA)
+  const topHeaders = [
+    'MIME-Version: 1.0',
+    `Content-Type: multipart/related; boundary="${boundary}"`
+  ];
+
+  // Body: --boundary + part1 + --boundary + part2 + ... + --boundary--
+  const body = `--${boundary}${CRLF}` + parts.join(`${CRLF}--${boundary}${CRLF}`) + `${CRLF}--${boundary}--`;
+
+  return {
+    headers: topHeaders,
+    body
+  };
+}
+
+// ============================================================================
+// SMTP Transport (Direct SMTP via Node.js TLS on port 465)
+// ============================================================================
+
+async function sendViaSmtpDirect(user, pass, emailPayload, env) {
+  let smtp;
+  let socket;
+  let step = 'connect';
+
+  // Block Yahoo domains from receiving emails sent from jacobhollingsworth.net
+  if (isJacobhollingsworthDomain(user) && isYahooDomain(emailPayload?.to)) {
+    return { ok: false, error: `Blocked: jacobhollingsworth.net domain cannot send to Yahoo email addresses` };
+  }
+
+  try {
+    socket = tlsConnect({ host: 'smtp.gmail.com', port: 465 });
+    step = 'tls-handshake';
+    await new Promise((resolve, reject) => {
+      socket.once('secureConnect', resolve);
+      socket.once('error', reject);
+    });
+
+    smtp = new SmtpSocket(socket);
+
+    // Read greeting
+    step = 'greeting';
+    let line = await smtp.readResponse();
+    if (!line.startsWith('220')) throw new Error(`SMTP greeting failed: ${line}`);
+
+    // EHLO (once)
+    step = 'ehlo';
+    await smtp.send('EHLO jhnfinance.net');
+    line = await smtp.readResponse();
+    if (!line.startsWith('250')) throw new Error(`EHLO failed: ${line}`);
+
+    const candidates = buildCandidateUsers(user, env);
+
+    // For jacobhollingsworth.net domain, try master root jhncorp@jacobhollingsworth.net first
+    if (isJacobhollingsworthDomain(user)) {
+      candidates.sort((a, b) => (a === 'jhncorp@jacobhollingsworth.net' ? -1 : b === 'jhncorp@jacobhollingsworth.net' ? 1 : 0));
+    }
+    let lastErr;
+    let authenticatedUser;
+
+    const reconnectSmtp = async () => {
+      socket = tlsConnect({ host: 'smtp.gmail.com', port: 465 });
+      await new Promise((resolve, reject) => {
+        socket.once('secureConnect', resolve);
+        socket.once('error', reject);
+      });
+      smtp = new SmtpSocket(socket);
+      line = await smtp.readResponse();
+      if (!line.startsWith('220')) throw new Error(`SMTP greeting failed: ${line}`);
+      await smtp.send('EHLO jhnfinance.net');
+      line = await smtp.readResponse();
+      if (!line.startsWith('250')) throw new Error(`EHLO failed: ${line}`);
+    };
+
+    // Try multiple passwords per candidate user — Google App Passwords require
+    // the root mailbox username, but the correct password may be GOOGLE_APP_PASSWORD
+    // or GOOGLE_APP_PASSWORD_2 depending on which root owns the alias.
+    const passCandidates = Array.from(new Set([
+      pass,
+      env.GOOGLE_APP_PASSWORD,
+      env.GOOGLE_APP_PASSWORD_2,
+      env.SMTP_PASS,
+      env.SMTP_PASS_2
+    ])).filter(Boolean);
+
+    for (const authUser of candidates) {
+      for (const authPass of passCandidates) {
+        try {
+          // AUTH LOGIN
+          step = 'auth-login';
+          await smtp.send('AUTH LOGIN');
+          line = await smtp.readResponse();
+          if (!line.startsWith('334')) throw new Error(`AUTH LOGIN challenge failed: ${line}`);
+
+          step = 'auth-username';
+          await smtp.send(Buffer.from(authUser, 'utf8').toString('base64'));
+          line = await smtp.readResponse();
+          if (!line.startsWith('334')) throw new Error(`Username challenge failed: ${line}`);
+
+          step = 'auth-password';
+          await smtp.send(Buffer.from(authPass, 'utf8').toString('base64'));
+          line = await smtp.readResponse();
+          if (!line.startsWith('235')) throw new Error(`Password authentication failed: ${line}`);
+
+          // Auth succeeded — proceed with message
+          authenticatedUser = authUser;
+          break;
+        } catch (e) {
+          lastErr = e;
+          const msg = String(e?.message || '');
+          const isSocketErr = msg.includes('write after a stream was destroyed') || smtp.destroyed || socket?.destroyed;
+
+          if (msg.includes('535') || msg.includes('BadCredentials') || msg.includes('not accepted')) {
+            try { await smtp.send('RSET'); line = await smtp.readResponse(); } catch {}
+            continue; // try next password for this user
+          }
+
+          if (isSocketErr) {
+            try { await reconnectSmtp(); } catch (reErr) { throw reErr; }
+            continue; // retry same user/pass on new socket
+          }
+
+          throw e;
+        }
+      }
+      if (authenticatedUser) break; // found working user/pass, stop trying candidates
+    }
+
+    if (!line || !line.startsWith('235')) {
+      throw new Error(`SMTP auth failed for all candidates: ${lastErr?.message || 'no candidate accepted'}`);
+    }
+
+    // MAIL FROM (must match authenticated SMTP user for Gmail)
+    step = 'mail-from';
+    await smtp.send(`MAIL FROM:<${authenticatedUser}>`);
+    line = await smtp.readResponse();
+    if (!line.startsWith('250')) throw new Error(`MAIL FROM failed: ${line}`);
+
+    // RCPT TO
+    step = 'rcpt-to';
+    const extractEmail = (hdr) => hdr.replace(/^"[^"]*"\s*</, '').replace(/>$/, '');
+    await smtp.send(`RCPT TO:<${extractEmail(emailPayload.to)}>`);
+    line = await smtp.readResponse();
+    if (!line.startsWith('250')) throw new Error(`RCPT TO failed: ${line}`);
+
+    // DATA
+    step = 'data';
+    await smtp.send('DATA');
+    line = await smtp.readResponse();
+    if (!line.startsWith('354')) throw new Error(`DATA failed: ${line}`);
+
+    // Build multipart/related MIME message (HTML body + image attachments as separate parts)
+    step = 'message';
+    const mimeMsg = buildMultipartMimeMessage(emailPayload, emailPayload.template);
+
+    const msg = [
+      `From: ${emailPayload.from}`,
+      `To: ${emailPayload.to}`,
+      `Subject: ${emailPayload.subject}`,
+      `Reply-To: ${emailPayload.replyTo}`,
+      ...mimeMsg.headers,
+      '',
+      mimeMsg.body,
+      '.'
+    ].join('\r\n');
+
+    await smtp.send(msg);
+    line = await smtp.readResponse();
+    if (!line.startsWith('250')) throw new Error(`Message send failed: ${line}`);
+
+    return { ok: true, step };
   } catch (e) {
-    return { ok: false, error: e?.message || 'Apps Script relay failed' };
+    return { ok: false, error: `SMTP failed at step '${step}': ${e?.message || 'SMTP direct send failed'}` };
+  }
+}
+
+async function sendMultipleViaSmtpDirect(emailPayloads, env) {
+  let smtp;
+  let socket;
+  let step = 'connect';
+  let line;
+
+  // Block Yahoo domains from receiving emails sent from jacobhollingsworth.net
+  for (const { account, emailPayload } of emailPayloads) {
+    if (isJacobhollingsworthDomain(account?.email || account?.user || '') && isYahooDomain(emailPayload?.to)) {
+      return { ok: false, error: `Blocked: jacobhollingsworth.net domain cannot send to Yahoo email addresses` };
+    }
+  }
+
+  const connectSmtp = async () => {
+    socket = tlsConnect({ host: 'smtp.gmail.com', port: 465 });
+    step = 'tls-handshake';
+    await new Promise((resolve, reject) => {
+      socket.once('secureConnect', resolve);
+      socket.once('error', reject);
+    });
+    smtp = new SmtpSocket(socket);
+    step = 'greeting';
+    line = await smtp.readResponse();
+    if (!line.startsWith('220')) throw new Error(`SMTP greeting failed: ${line}`);
+    step = 'ehlo';
+    await smtp.send('EHLO jhnfinance.net');
+    line = await smtp.readResponse();
+    if (!line.startsWith('250')) throw new Error(`EHLO failed: ${line}`);
+  };
+
+  const tryAuth = async (authUser, pass) => {
+    await smtp.send('AUTH LOGIN');
+    line = await smtp.readResponse();
+    if (!line.startsWith('334')) throw new Error(`AUTH LOGIN challenge failed: ${line}`);
+
+    await smtp.send(Buffer.from(authUser, 'utf8').toString('base64'));
+    line = await smtp.readResponse();
+    if (!line.startsWith('334')) throw new Error(`Username challenge failed: ${line}`);
+
+    await smtp.send(Buffer.from(pass, 'utf8').toString('base64'));
+    line = await smtp.readResponse();
+    if (!line.startsWith('235')) throw new Error(`Password authentication failed: ${line}`);
+  };
+
+  try {
+    await connectSmtp();
+
+    // Authenticate ONCE with root credentials — Gmail permits sending from
+    // verified alias From: addresses after a single root SMTP auth.
+    // jhncorp@jacobhollingsworth.net is the master root for ALL JHN domains;
+    // try it first so sends from jacobhollingsworth.net domain are authorized.
+    const firstAccount = emailPayloads[0]?.account;
+    const firstPass = firstAccount?.pass || '';
+    const firstCandidates = firstAccount ? buildCandidateUsers(firstAccount.user || firstAccount.email, env) : [];
+
+    // Prioritized auth users: master root first, then first-account candidates
+    const authUsers = ['jhncorp@jacobhollingsworth.net', ...firstCandidates.filter(u => u !== 'jhncorp@jacobhollingsworth.net')];
+
+    // Try multiple passwords per candidate user — Google App Passwords require
+    // the root mailbox username, but the correct password may be GOOGLE_APP_PASSWORD
+    // or GOOGLE_APP_PASSWORD_2 depending on which root owns the alias.
+    const passCandidates = Array.from(new Set([
+      firstPass,
+      env.GOOGLE_APP_PASSWORD,
+      env.GOOGLE_APP_PASSWORD_2,
+      env.SMTP_PASS,
+      env.SMTP_PASS_2
+    ])).filter(Boolean);
+
+    let authSucceeded = false;
+    let lastAuthErr;
+    let authenticatedUser;
+
+    for (const authUser of authUsers) {
+      for (const authPass of passCandidates) {
+        // jhncorp@jacobhollingsworth.net needs GOOGLE_APP_PASSWORD, not GOOGLE_APP_PASSWORD_2
+        const effectivePass = authUser === 'jhncorp@jacobhollingsworth.net' ? env.GOOGLE_APP_PASSWORD : authPass;
+        try {
+          step = `auth-login-root-${authUser}`;
+          await tryAuth(authUser, effectivePass);
+          authSucceeded = true;
+          authenticatedUser = authUser;
+          break;
+        } catch (e) {
+          lastAuthErr = e;
+          const msg = String(e?.message || '');
+          const isSocketErr = msg.includes('write after a stream was destroyed') || smtp.destroyed || socket?.destroyed;
+
+          if (isSocketErr) {
+            try { await connectSmtp(); } catch (reErr) { throw reErr; }
+            continue;
+          }
+
+          if (!msg.includes('535') && !msg.includes('BadCredentials') && !msg.includes('not accepted')) {
+            throw e;
+          }
+          // No RSET between candidates — retry AUTH directly on same connection
+          continue;
+        }
+      }
+      if (authSucceeded) break;
+    }
+
+    if (!authSucceeded) {
+      return { ok: false, error: `SMTP root auth failed: ${lastAuthErr?.message || 'no candidate accepted'}` };
+    }
+
+    const results = [];
+    const extractEmail = (hdr) => hdr.replace(/^"[^"]*"\s*</, '').replace(/>$/, '');
+
+    for (let i = 0; i < emailPayloads.length; i++) {
+      const { account, emailPayload } = emailPayloads[i];
+
+      step = `mail-from-${i}`;
+      await smtp.send(`MAIL FROM:<${authenticatedUser}>`);
+      line = await smtp.readResponse();
+      if (!line.startsWith('250')) { results.push({ sender: account.email, ok: false, error: `MAIL FROM failed: ${line}` }); continue; }
+
+      step = `rcpt-to-${i}`;
+      await smtp.send(`RCPT TO:<${extractEmail(emailPayload.to)}>`);
+      line = await smtp.readResponse();
+      if (!line.startsWith('250')) { results.push({ sender: account.email, ok: false, error: `RCPT TO failed: ${line}` }); continue; }
+
+      step = `data-${i}`;
+      await smtp.send('DATA');
+      line = await smtp.readResponse();
+      if (!line.startsWith('354')) { results.push({ sender: account.email, ok: false, error: `DATA failed: ${line}` }); continue; }
+
+      // Build multipart/related MIME message (HTML body + image attachments as separate parts)
+      step = `message-${i}`;
+      const mimeMsg = buildMultipartMimeMessage(emailPayload, emailPayload.template);
+
+      const msg = [
+        `From: ${emailPayload.from}`,
+        `To: ${emailPayload.to}`,
+        `Subject: ${emailPayload.subject}`,
+        `Reply-To: ${emailPayload.replyTo}`,
+        ...mimeMsg.headers,
+        '',
+        mimeMsg.body,
+        '.'
+      ].join('\r\n');
+
+      await smtp.send(msg);
+      line = await smtp.readResponse();
+      if (!line.startsWith('250')) { results.push({ sender: account.email, ok: false, error: `Message send failed: ${line}` }); continue; }
+
+      results.push({ sender: account.email, ok: true });
+    }
+
+    return { ok: true, results };
+  } catch (e) {
+    return { ok: false, error: `SMTP multi failed at step '${step}': ${e?.message || 'SMTP multi send failed'}` };
   }
 }
 
@@ -518,10 +1055,61 @@ async function sendViaSmtpApi(url, apiKey, emails) {
 // Email API interception (bc.jhnfinance.net/api/email/*)
 // ============================================================================
 
-const EMAIL_ROUTES = ['/api/email/send-batch', '/api/email/send-test', '/api/email/upload-image'];
+const EMAIL_ROUTES = ['/api/email/send', '/api/email/send-batch', '/api/email/send-test', '/api/email/upload-image'];
 
 function isEmailRoute(pathname) {
   return EMAIL_ROUTES.some((r) => pathname === r || pathname.startsWith(r + '/'));
+}
+
+async function compressImage(dataUrl, maxBytes = 35 * 1024, maxWidth = 600, maxHeight = 400, quality = 0.75) {
+  const match = dataUrl.match(/^data:(image\/[^;]+);base64,([\s\S]+)$/i);
+  if (!match) return { url: dataUrl, compressed: false, size: 0, originalSize: 0 };
+
+  const mimeType = match[1].toLowerCase();
+  const base64Clean = match[2].replace(/\s+/g, '');
+  const originalSize = Buffer.byteLength(base64Clean, 'base64');
+
+  // Already small enough — return as-is
+  if (originalSize <= maxBytes) {
+    return { url: dataUrl, compressed: false, size: originalSize, originalSize };
+  }
+
+  try {
+    const blob = new Blob([Buffer.from(base64Clean, 'base64')], { type: mimeType });
+    const imageBitmap = await createImageBitmap(blob);
+
+    let width = imageBitmap.width;
+    let height = imageBitmap.height;
+
+    // Scale down dimensions proportionally
+    if (width > maxWidth) {
+      height = Math.round(height * (maxWidth / width));
+      width = maxWidth;
+    }
+    if (height > maxHeight) {
+      width = Math.round(width * (maxHeight / height));
+      height = maxHeight;
+    }
+
+    // Draw to offscreen canvas and export as JPEG at reduced quality
+    const canvas = new OffscreenCanvas(width, height);
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(imageBitmap, 0, 0, width, height);
+
+    const compressedBlob = await canvas.convertToBlob({ type: 'image/jpeg', quality });
+    const compressedBuffer = Buffer.from(await compressedBlob.arrayBuffer());
+    const compressedDataUrl = `data:image/jpeg;base64,${compressedBuffer.toString('base64')}`;
+
+    return {
+      url: compressedDataUrl,
+      compressed: true,
+      size: compressedBuffer.length,
+      originalSize
+    };
+  } catch (e) {
+    // If compression fails, return original
+    return { url: dataUrl, compressed: false, size: originalSize, originalSize, compressionError: String(e?.message || 'compression failed') };
+  }
 }
 
 async function handleUploadImage(request, env) {
@@ -559,34 +1147,24 @@ async function handleUploadImage(request, env) {
     });
   }
 
-  const mimeType = match[1].toLowerCase();
-  const base64Clean = match[2].replace(/\s+/g, '');
-  const buffer = Buffer.from(base64Clean, 'base64');
+  // Auto-compress image at upload time — no manual compression needed
+  const compression = await compressImage(dataUrl);
 
-  if (buffer.length === 0) {
-    return new Response(JSON.stringify({ error: 'Uploaded image file is empty.' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' }
-    });
-  }
-
-  // Cloudflare Worker request limit is ~100MB — far above typical email image sizes
-  if (buffer.length > 50 * 1024 * 1024) {
-    return new Response(JSON.stringify({ error: 'Image exceeds 50MB maximum upload limit.' }), {
-      status: 413,
-      headers: { 'Content-Type': 'application/json' }
-    });
-  }
-
-  // Return the dataUrl directly as the URL — data URLs embed images inline in email HTML
-  // No server-side storage needed; the frontend can use this URL as <img src="...">
   return new Response(
     JSON.stringify({
       success: true,
       filename,
-      url: dataUrl,
-      size: buffer.length,
-      uploadedAt: new Date().toISOString()
+      url: compression.url,
+      size: compression.size,
+      originalSize: compression.originalSize,
+      compressed: compression.compressed,
+      mimeType: 'image/jpeg',
+      uploadedAt: new Date().toISOString(),
+      compressionNote: compression.compressed
+        ? `Image auto-compressed from ${(compression.originalSize / 1024).toFixed(1)}KB to ${(compression.size / 1024).toFixed(1)}KB for email delivery.`
+        : compression.compressionError
+          ? `Compression skipped: ${compression.compressionError}`
+          : ''
     }),
     { status: 200, headers: { 'Content-Type': 'application/json' } }
   );
@@ -622,9 +1200,9 @@ async function handleEmailRoute(request, env) {
   const senderAccounts = buildSenderAccounts(env);
 
   // ============================================================================
-  // SEND-TEST format: { recipientEmail, senderEmail, testAllSenders, testRotation, rotationCount, template, leadSample }
+  // SEND-TEST format: { recipientEmail, senderEmail, testAllSenders, testRotation, trioTest, rotationCount, template, leadSample }
   // ============================================================================
-  if (body.recipientEmail || body.testAllSenders || body.testRotation) {
+  if (body.recipientEmail || body.testAllSenders || body.testRotation || body.trioTest) {
     const recipientEmail = (body.recipientEmail || 'insurance@jhnfinance.net').trim().toLowerCase();
     const template = body.template || {};
     const leadSample = body.leadSample || {};
@@ -639,7 +1217,7 @@ async function handleEmailRoute(request, env) {
 
     // Multi-sender test: send one email from ALL 14 sender domains sequentially
     if (body.testAllSenders) {
-      const validSenders = senderAccounts.filter(a => a.pass && a.pass.trim().length > 0);
+      const validSenders = senderAccounts.filter(a => !a.isWarmup && a.pass && a.pass.trim().length > 0);
       if (validSenders.length === 0) {
         return new Response(JSON.stringify({ error: 'No sender accounts with passwords configured' }), {
           status: 400,
@@ -647,11 +1225,10 @@ async function handleEmailRoute(request, env) {
         });
       }
 
-      for (let i = 0; i < validSenders.length; i++) {
-        const account = validSenders[i];
+      // Build all email payloads with associated accounts
+      const emailPayloads = validSenders.map(account => {
         const senderName = account.name || 'Jacob Hollingsworth | JHN Finance';
         const replyTo = account.email;
-
         const htmlContent = renderJhnEmailHtml(leadSample, template || {}, true);
         let subject = (template.subject || 'Making the Right Move for Your Home This Season | JHN Finance');
         subject = subject
@@ -662,60 +1239,72 @@ async function handleEmailRoute(request, env) {
           .replace(/{{name}}/g, leadSample.primaryContact?.name || 'Homeowner')
           .replace(/{{city}}/g, leadSample.city || 'Maple Grove')
           .replace(/{{county}}/g, leadSample.county || 'Hennepin County');
-
-        const emailPayload = {
-          to: recipientEmail,
-          from: `"${senderName}" <${account.email}>`,
-          replyTo: replyTo,
-          subject,
-          html: htmlContent,
-          attachments: body.attachments || []
+        return {
+          account,
+          emailPayload: {
+            to: recipientEmail,
+            from: `"${senderName}" <${account.email}>`,
+            replyTo: replyTo,
+            subject,
+            html: htmlContent,
+            attachments: body.attachments || [],
+            template: body.template || {}
+          }
         };
+      });
 
-        const appsScriptUrl = env.GOOGLE_APP_URL || env.GOOGLE_SCRIPT_URL;
-        const appsScriptFullUrl = appsScriptUrl && !appsScriptUrl.includes('://')
-          ? `https://script.google.com/macros/s/${appsScriptUrl}/exec`
-          : appsScriptUrl;
-        const smtpApiUrl = env.SMTP_API_URL;
-        const smtpApiKey = env.SMTP_API_KEY;
+      const smtpApiUrl = env.SMTP_API_URL;
+      const smtpApiKey = env.SMTP_API_KEY;
 
-        let sendResult;
-        if (appsScriptFullUrl) {
-          sendResult = await sendViaAppsScript(appsScriptFullUrl, [emailPayload]);
-        } else if (smtpApiUrl) {
-          sendResult = await sendViaSmtpApi(smtpApiUrl, smtpApiKey, [emailPayload]);
-        } else {
-          sendResult = { ok: false, error: 'No email transport configured (set GOOGLE_APP_URL or SMTP_API_URL)' };
+      // GOOGLE_APP_URL kept in env for future contact processing, not used for email delivery
+      if (smtpApiUrl) {
+        const results = [];
+        for (const { account, emailPayload } of emailPayloads) {
+          const sr = await sendViaSmtpApi(smtpApiUrl, smtpApiKey, [emailPayload]);
+          if (!sr.ok) {
+            results.push({ sender: account.email, recipient: recipientEmail, success: false, error: sr.error || 'SMTP API failure' });
+          } else {
+            results.push({ sender: account.email, recipient: recipientEmail, success: true, message: `Delivered via SMTP API (${account.email})` });
+          }
+        }
+        const passed = results.filter(r => r.success).length;
+        return new Response(JSON.stringify({ success: passed > 0, results, total: validSenders.length, passed }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      } else {
+        const multiResult = await sendMultipleViaSmtpDirect(emailPayloads, env);
+
+        if (!multiResult.ok) {
+          const errMsg = String(multiResult.error || 'SMTP multi send failed');
+          const stepMatch = errMsg.match(/at step '([^']+)'/);
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: errMsg,
+              step: stepMatch ? stepMatch[1] : null,
+              detail: errMsg,
+              code: 'SMTP_MULTI_SEND_FAILED'
+            }),
+            { status: 502, headers: { 'Content-Type': 'application/json' } }
+          );
         }
 
-        if (!sendResult.ok) {
-          results.push({
-            sender: account.email,
-            recipient: recipientEmail,
-            success: false,
-            error: sendResult.error || 'SMTP transmission failure'
-          });
-        } else {
-          results.push({
-            sender: account.email,
-            recipient: recipientEmail,
-            success: true,
-            message: `Delivered via SMTP (${account.email})`
-          });
-        }
+        const results = multiResult.results.map((r, i) => ({
+          sender: r.sender,
+          recipient: recipientEmail,
+          success: r.ok,
+          message: r.ok ? `Delivered via SMTP (${r.sender})` : r.error || 'SMTP transmission failure',
+          error: r.ok ? undefined : r.error
+        }));
+
+        const passed = results.filter(r => r.success).length;
+        return new Response(JSON.stringify({ success: passed > 0, results, total: validSenders.length, passed }), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
-
-      const passed = results.filter(r => r.success).length;
-      return new Response(
-        JSON.stringify({ success: passed > 0, results, total: validSenders.length, passed }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      );
     }
 
     // Rotation test: send N sequential emails across rotating sender domains
     if (body.testRotation) {
-      const rotationCount = Math.min(Math.max(body.rotationCount || senderAccounts.length, 1), senderAccounts.length);
-      const validSenders = senderAccounts.filter(a => a.pass && a.pass.trim().length > 0);
+      const nonWarmupAccounts = senderAccounts.filter(a => !a.isWarmup);
+      const rotationCount = Math.min(Math.max(body.rotationCount || nonWarmupAccounts.length, 1), nonWarmupAccounts.length);
+      const validSenders = nonWarmupAccounts.filter(a => a.pass && a.pass.trim().length > 0);
       if (validSenders.length === 0) {
         return new Response(JSON.stringify({ error: 'No sender accounts with passwords configured' }), {
           status: 400,
@@ -723,6 +1312,8 @@ async function handleEmailRoute(request, env) {
         });
       }
 
+      // Build all email payloads with associated accounts
+      const emailPayloads = [];
       for (let i = 0; i < rotationCount; i++) {
         const account = validSenders[i % validSenders.length];
         const senderName = account.name || 'Jacob Hollingsworth | JHN Finance';
@@ -739,53 +1330,174 @@ async function handleEmailRoute(request, env) {
           .replace(/{{city}}/g, leadSample.city || 'Maple Grove')
           .replace(/{{county}}/g, leadSample.county || 'Hennepin County');
 
-        const emailPayload = {
-          to: recipientEmail,
-          from: `"${senderName}" <${account.email}>`,
-          replyTo: replyTo,
-          subject,
-          html: htmlContent,
-          attachments: body.attachments || []
-        };
-
-        const appsScriptUrl = env.GOOGLE_APP_URL || env.GOOGLE_SCRIPT_URL;
-        const appsScriptFullUrl = appsScriptUrl && !appsScriptUrl.includes('://')
-          ? `https://script.google.com/macros/s/${appsScriptUrl}/exec`
-          : appsScriptUrl;
-        const smtpApiUrl = env.SMTP_API_URL;
-        const smtpApiKey = env.SMTP_API_KEY;
-
-        let sendResult;
-        if (appsScriptFullUrl) {
-          sendResult = await sendViaAppsScript(appsScriptFullUrl, [emailPayload]);
-        } else if (smtpApiUrl) {
-          sendResult = await sendViaSmtpApi(smtpApiUrl, smtpApiKey, [emailPayload]);
-        } else {
-          sendResult = { ok: false, error: 'No email transport configured (set GOOGLE_APP_URL or SMTP_API_URL)' };
-        }
-
-        if (!sendResult.ok) {
-          results.push({
-            sender: account.email,
-            recipient: recipientEmail,
-            success: false,
-            error: sendResult.error || 'SMTP transmission failure'
-          });
-        } else {
-          results.push({
-            sender: account.email,
-            recipient: recipientEmail,
-            success: true,
-            message: `Delivered via SMTP (${account.email})`
-          });
-        }
+        emailPayloads.push({
+          account,
+          emailPayload: {
+            to: recipientEmail,
+            from: `"${senderName}" <${account.email}>`,
+            replyTo: replyTo,
+            subject,
+            html: htmlContent,
+            attachments: body.attachments || [],
+            template: body.template || {}
+          }
+        });
       }
 
-      const passed = results.filter(r => r.success).length;
-      return new Response(
-        JSON.stringify({ success: passed > 0, results, total: rotationCount, passed }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      );
+      const smtpApiUrl = env.SMTP_API_URL;
+      const smtpApiKey = env.SMTP_API_KEY;
+
+      // GOOGLE_APP_URL kept in env for future contact processing, not used for email delivery
+      if (smtpApiUrl) {
+        const results = [];
+        for (const { account, emailPayload } of emailPayloads) {
+          const sr = await sendViaSmtpApi(smtpApiUrl, smtpApiKey, [emailPayload]);
+          if (!sr.ok) {
+            results.push({ sender: account.email, recipient: recipientEmail, success: false, error: sr.error || 'SMTP API failure' });
+          } else {
+            results.push({ sender: account.email, recipient: recipientEmail, success: true, message: `Delivered via SMTP API (${account.email})` });
+          }
+        }
+        const passed = results.filter(r => r.success).length;
+        return new Response(JSON.stringify({ success: passed > 0, results, total: rotationCount, passed }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      } else {
+        const multiResult = await sendMultipleViaSmtpDirect(emailPayloads, env);
+
+        if (!multiResult.ok) {
+          const errMsg = String(multiResult.error || 'SMTP multi send failed');
+          const stepMatch = errMsg.match(/at step '([^']+)'/);
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: errMsg,
+              step: stepMatch ? stepMatch[1] : null,
+              detail: errMsg,
+              code: 'SMTP_MULTI_SEND_FAILED'
+            }),
+            { status: 502, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+
+        const results = multiResult.results.map((r, i) => ({
+          sender: r.sender,
+          recipient: recipientEmail,
+          success: r.ok,
+          message: r.ok ? `Delivered via SMTP (${r.sender})` : r.error || 'SMTP transmission failure',
+          error: r.ok ? undefined : r.error
+        }));
+
+        const passed = results.filter(r => r.success).length;
+        return new Response(JSON.stringify({ success: passed > 0, results, total: rotationCount, passed }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+    }
+
+    // Trio test: three senders send to each other in a loop
+    // insurance@jhnfinance.net → insurance@jhnfhealth.net → jhnfinance@jacobhollingsworth.net → insurance@jhnfinance.net
+    if (body.trioTest) {
+      const trio = [
+        { from: PRIMARY_AUTHORIZED_EMAIL, to: SECONDARY_AUTHORIZED_EMAIL },
+        { from: SECONDARY_AUTHORIZED_EMAIL, to: TERTIARY_AUTHORIZED_EMAIL },
+        { from: TERTIARY_AUTHORIZED_EMAIL, to: PRIMARY_AUTHORIZED_EMAIL }
+      ];
+      const template = body.template || {};
+      const leadSample = body.leadSample || {};
+      const results = [];
+
+      // Build email payloads with associated accounts — single SMTP connection for all sends
+      const emailPayloads = [];
+      for (const { from, to } of trio) {
+        const account = senderAccounts.find(a => a.email === from && a.pass && a.pass.trim().length > 0);
+        if (!account) {
+          results.push({ sender: from, recipient: to, success: false, error: `No configured sender account for ${from}` });
+          continue;
+        }
+
+        const senderName = account.name || 'Jacob Hollingsworth | JHN Finance';
+        const htmlContent = renderJhnEmailHtml(leadSample, template || {}, true);
+        let subject = (template.subject || 'Making the Right Move for Your Home This Season | JHN Finance');
+        subject = subject
+          .replace(/{{homeAddress}}/g, leadSample.homeAddress || leadSample.address || leadSample.companyName || 'your home')
+          .replace(/{{address}}/g, leadSample.homeAddress || leadSample.address || leadSample.companyName || 'your home')
+          .replace(/{{companyName}}/g, leadSample.homeAddress || leadSample.address || leadSample.companyName || 'your home')
+          .replace(/{{contactName}}/g, leadSample.primaryContact?.name || 'Homeowner')
+          .replace(/{{name}}/g, leadSample.primaryContact?.name || 'Homeowner')
+          .replace(/{{city}}/g, leadSample.city || 'Maple Grove')
+          .replace(/{{county}}/g, leadSample.county || 'Hennepin County');
+
+        emailPayloads.push({
+          account,
+          emailPayload: {
+            to,
+            from: `"${senderName}" <${from}>`,
+            replyTo: from,
+            subject,
+            html: htmlContent,
+            attachments: body.attachments || [],
+            template: body.template || {}
+          }
+        });
+      }
+
+      if (emailPayloads.length === 0) {
+        return new Response(JSON.stringify({ error: 'No sender accounts with passwords configured' }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
+
+      // Gmail clip warning: ~100KB HTML size threshold — warn but don't block
+      // Images are auto-compressed at upload time, so most emails will be under this
+      const GMAIL_CLIP_BYTES = 100000;
+      const oversizedEmails = emailPayloads.filter(p => Buffer.byteLength(p.emailPayload.html, 'utf8') > GMAIL_CLIP_BYTES);
+      const gmailClipWarning = oversizedEmails.length > 0;
+
+      const smtpApiUrl = env.SMTP_API_URL;
+      const smtpApiKey = env.SMTP_API_KEY;
+
+      if (smtpApiUrl) {
+        const apiResults = [];
+        for (const { account, emailPayload } of emailPayloads) {
+          const sr = await sendViaSmtpApi(smtpApiUrl, smtpApiKey, [emailPayload]);
+          apiResults.push({
+            sender: account.email,
+            recipient: emailPayload.to,
+            success: sr.ok,
+            message: sr.ok ? `Delivered via SMTP API (${account.email})` : sr.error || 'SMTP API failure',
+            error: sr.ok ? undefined : sr.error
+          });
+        }
+        const passed = apiResults.filter(r => r.success).length;
+        return new Response(JSON.stringify({ success: passed > 0, results: apiResults, total: emailPayloads.length, passed }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      } else {
+        const multiResult = await sendMultipleViaSmtpDirect(emailPayloads, env);
+
+        if (!multiResult.ok) {
+          const errMsg = String(multiResult.error || 'SMTP multi send failed');
+          const stepMatch = errMsg.match(/at step '([^']+)'/);
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: errMsg,
+              step: stepMatch ? stepMatch[1] : null,
+              detail: errMsg,
+              code: 'SMTP_MULTI_SEND_FAILED'
+            }),
+            { status: 502, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+
+        const apiResults = multiResult.results.map((r, i) => ({
+          sender: r.sender,
+          recipient: emailPayloads[i]?.emailPayload?.to || '',
+          success: r.ok,
+          message: r.ok ? `Delivered via SMTP (${r.sender})` : r.error || 'SMTP transmission failure',
+          error: r.ok ? undefined : r.error
+        }));
+
+        const passed = apiResults.filter(r => r.success).length;
+        const emailSizeBytes = Buffer.byteLength(htmlContent, 'utf8');
+        return new Response(JSON.stringify({ success: passed > 0, results: apiResults, total: emailPayloads.length, passed, emailSizeBytes, gmailClipWarning }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
     }
 
     // Single send test: one email from the specified sender
@@ -817,34 +1529,100 @@ async function handleEmailRoute(request, env) {
       replyTo: normalizeOfficialSenderEmail(replyTo),
       subject,
       html: htmlContent,
-      attachments: body.attachments || []
+      attachments: body.attachments || [],
+      template: body.template || {}
     };
 
-    const appsScriptUrl = env.GOOGLE_APP_URL || env.GOOGLE_SCRIPT_URL;
-    const appsScriptFullUrl = appsScriptUrl && !appsScriptUrl.includes('://')
-      ? `https://script.google.com/macros/s/${appsScriptUrl}/exec`
-      : appsScriptUrl;
+    // Gmail clip warning for single send — warn but don't block
+    const GMAIL_CLIP_BYTES = 100000;
+    const singleSize = Buffer.byteLength(htmlContent, 'utf8');
+    const singleGmailClipWarning = singleSize > GMAIL_CLIP_BYTES;
+
     const smtpApiUrl = env.SMTP_API_URL;
     const smtpApiKey = env.SMTP_API_KEY;
+    const senderPass = account.pass;
+    const senderUser = account.user;
 
+    // GOOGLE_APP_URL kept in env for future contact processing, not used for email delivery
     let sendResult;
-    if (appsScriptFullUrl) {
-      sendResult = await sendViaAppsScript(appsScriptFullUrl, [emailPayload]);
-    } else if (smtpApiUrl) {
+    if (smtpApiUrl) {
       sendResult = await sendViaSmtpApi(smtpApiUrl, smtpApiKey, [emailPayload]);
     } else {
-      sendResult = { ok: false, error: 'No email transport configured (set GOOGLE_APP_URL or SMTP_API_URL)' };
+      sendResult = await sendViaSmtpDirect(senderUser, senderPass, emailPayload, env);
     }
 
     if (!sendResult.ok) {
+      const errMsg = String(sendResult.error || 'SMTP transmission failure');
+      const stepMatch = errMsg.match(/at step '([^']+)'/);
       return new Response(
-        JSON.stringify({ success: false, error: sendResult.error || 'SMTP transmission failure', senderUsed: effectiveSender }),
+        JSON.stringify({
+          success: false,
+          error: errMsg,
+          step: stepMatch ? stepMatch[1] : null,
+          detail: errMsg,
+          senderUsed: effectiveSender,
+          code: 'SMTP_SEND_FAILED'
+        }),
         { status: 502, headers: { 'Content-Type': 'application/json' } }
       );
     }
 
     return new Response(
-      JSON.stringify({ success: true, recipient: recipientEmail, senderUsed: effectiveSender, message: `Delivered via SMTP (${effectiveSender})` }),
+      JSON.stringify({ success: true, recipient: recipientEmail, senderUsed: effectiveSender, message: `Delivered via SMTP (${effectiveSender})`, emailSizeBytes: singleSize, gmailClipWarning: singleGmailClipWarning }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  }
+
+  // ============================================================================
+  // SEND (raw): { to, from, replyTo, subject, text, html, attachments }
+  // ============================================================================
+  if (body.to) {
+    const senderAccounts = buildSenderAccounts(env);
+    const account = senderAccounts.find(a => a.pass && a.pass.trim().length > 0) || senderAccounts[0] || null;
+    if (!account) {
+      return new Response(JSON.stringify({ error: 'No sender accounts with passwords configured' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+
+    const emailPayload = {
+      to: body.to,
+      from: body.from || `"JHN Finance <${account.email}>`,
+      replyTo: body.replyTo || account.email,
+      subject: body.subject || 'JHN Finance Application Submission',
+      text: body.text || '',
+      html: body.html || '',
+      attachments: body.attachments || []
+    };
+
+    const smtpApiUrl = env.SMTP_API_URL;
+    const smtpApiKey = env.SMTP_API_KEY;
+    let sendResult;
+    if (smtpApiUrl) {
+      sendResult = await sendViaSmtpApi(smtpApiUrl, smtpApiKey, [emailPayload]);
+    } else {
+      sendResult = await sendViaSmtpDirect(account.user, account.pass, emailPayload, env);
+    }
+
+    if (!sendResult.ok) {
+      const errMsg = String(sendResult.error || 'SMTP transmission failure');
+      const stepMatch = errMsg.match(/at step '([^']+)'/);
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: errMsg,
+          step: stepMatch ? stepMatch[1] : null,
+          detail: errMsg,
+          senderUsed: account.email,
+          code: 'SMTP_SEND_FAILED'
+        }),
+        { status: 502, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    return new Response(
+      JSON.stringify({ success: true, recipient: body.to, senderUsed: account.email, message: `Delivered via SMTP (${account.email})` }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
   }
@@ -926,29 +1704,37 @@ async function handleEmailRoute(request, env) {
       attachments: attachments
     };
 
-    const appsScriptUrl = env.GOOGLE_APP_URL || env.GOOGLE_SCRIPT_URL;
-    const appsScriptFullUrl = appsScriptUrl && !appsScriptUrl.includes('://')
-      ? `https://script.google.com/macros/s/${appsScriptUrl}/exec`
-      : appsScriptUrl;
+    // Gmail clip warning for batch send — warn but don't block
+    // Images are auto-compressed at upload time, so most emails will be under this
+    const GMAIL_CLIP_BYTES = 100000;
+    const batchSize = Buffer.byteLength(htmlContent, 'utf8');
+    const batchGmailClipWarning = batchSize > GMAIL_CLIP_BYTES;
+
     const smtpApiUrl = env.SMTP_API_URL;
     const smtpApiKey = env.SMTP_API_KEY;
+    const senderPass = account.pass;
+    const senderUser = account.user;
 
+    // GOOGLE_APP_URL kept in env for future contact processing, not used for email delivery
     let sendResult;
-    if (appsScriptFullUrl) {
-      sendResult = await sendViaAppsScript(appsScriptFullUrl, [emailPayload]);
-    } else if (smtpApiUrl) {
+    if (smtpApiUrl) {
       sendResult = await sendViaSmtpApi(smtpApiUrl, smtpApiKey, [emailPayload]);
     } else {
-      sendResult = { ok: false, error: 'No email transport configured (set GOOGLE_APP_URL or SMTP_API_URL)' };
+      sendResult = await sendViaSmtpDirect(senderUser, senderPass, emailPayload, env);
     }
 
     if (!sendResult.ok) {
+      const errMsg = String(sendResult.error || 'SMTP transmission failure');
+      const stepMatch = errMsg.match(/at step '([^']+)'/);
       logs.push({
         email,
         company,
         status: 'ERROR',
-        message: sendResult.error || 'SMTP transmission failure',
-        senderUsed: effectiveSender
+        message: errMsg,
+        step: stepMatch ? stepMatch[1] : null,
+        detail: errMsg,
+        senderUsed: effectiveSender,
+        gmailClipWarning: batchGmailClipWarning
       });
     } else {
       sentCount++;
@@ -957,7 +1743,8 @@ async function handleEmailRoute(request, env) {
         company,
         status: 'SUCCESS',
         message: `Delivered via SMTP (${effectiveSender})`,
-        senderUsed: effectiveSender
+        senderUsed: effectiveSender,
+        gmailClipWarning: batchGmailClipWarning
       });
     }
 
@@ -983,7 +1770,7 @@ export default {
     const url = new URL(request.url)
 
     // Intercept bc.jhnfinance.net and www.jhnfinance.net email API routes BEFORE proxying to Vercel.
-    const emailHosts = ['bc.jhnfinance.net', 'www.jhnfinance.net'];
+    const emailHosts = ['bc.jhnfinance.net', 'www.jhnfinance.net', 'jhn-finance-router.jacobhollingsworthnetwork.workers.dev'];
     if (request.method === 'POST' && emailHosts.includes(url.hostname) && isEmailRoute(url.pathname)) {
       return handleEmailRoute(request, env)
     }
@@ -1263,5 +2050,17 @@ async function proxy(request, vercelHost, pathOverride) {
     init.body = request.body
   }
 
-  return fetch(target.toString(), init)
+  try {
+    return await fetch(target.toString(), init)
+  } catch (err) {
+    return new Response(
+      JSON.stringify({
+        error: `Bad gateway: upstream ${vercelHost} unreachable`,
+        detail: String(err?.message || err),
+        target: target.toString(),
+        code: 'UPSTREAM_UNREACHABLE'
+      }),
+      { status: 502, headers: { 'Content-Type': 'application/json' } }
+    )
+  }
 }
