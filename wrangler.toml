@@ -4,6 +4,13 @@ compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 
+[triggers]
+crons = ["* * * * *"]
+
+[[kv_namespaces]]
+binding = "SCHEDULED_CAMPAIGNS"
+id = "843c64ce01d44232a1f797e26fb4479b"
+
 # Route /api/email/* from bc.jhnfinance.net and www.jhnfinance.net to this Worker.
 [[routes]]
 pattern = "bc.jhnfinance.net/api/email/*"
