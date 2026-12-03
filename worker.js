@@ -1762,6 +1762,501 @@ async function handleEmailRoute(request, env) {
 }
 
 // ============================================================================
+// CENTRAL TIME (America/Chicago) KV SCHEDULER, AUTO-CHUNKING & HARD STOP
+// Intercepts before Vercel (bypasses Vercel 4.5MB "Request Entity Too Large")
+// and chunks leads in KV so large bundles never exceed KV's 25MB key limit.
+// ============================================================================
+
+const CENTRAL_TZ = "America/Chicago";
+const HARD_STOP_KEY = "system:hard_stop";
+const CAMPAIGN_KV_PREFIX = "campaign:";
+const CAMPAIGN_CHUNK_PREFIX = "campaign_chunk:";
+const LEADS_PER_KV_CHUNK = 250;
+
+function formatEpochInCentral(epochMs) {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: CENTRAL_TZ,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+    timeZoneName: "short"
+  }).format(new Date(epochMs));
+}
+
+function parseCentralTimeToEpochMs(input) {
+  if (typeof input === "number" && Number.isFinite(input)) {
+    return { epochMs: input, centralLabel: formatEpochInCentral(input) };
+  }
+  const raw = String(input || "").trim();
+  if (!raw) {
+    const now = Date.now();
+    return { epochMs: now, centralLabel: formatEpochInCentral(now) };
+  }
+  if (/^\d{10,13}$/.test(raw)) {
+    const num = raw.length === 10 ? Number(raw) * 1000 : Number(raw);
+    return { epochMs: num, centralLabel: formatEpochInCentral(num) };
+  }
+  if (/(Z|[+-]\d{2}:\d{2})$/i.test(raw)) {
+    const parsed = Date.parse(raw);
+    if (Number.isNaN(parsed)) throw new Error(`Invalid timestamp: ${raw}`);
+    return { epochMs: parsed, centralLabel: formatEpochInCentral(parsed) };
+  }
+  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::(\d{2}))?$/);
+  if (!match) {
+    const fallback = Date.parse(raw);
+    if (Number.isNaN(fallback)) {
+      throw new Error(`Unrecognized Central Time format: "${raw}". Use YYYY-MM-DDTHH:mm or epoch ms.`);
+    }
+    return { epochMs: fallback, centralLabel: formatEpochInCentral(fallback) };
+  }
+  const [, y, m, d, hh, mm, ss = "00"] = match;
+  const utcGuess = Date.UTC(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), Number(ss));
+  const chicagoParts = new Intl.DateTimeFormat("en-US", {
+    timeZone: CENTRAL_TZ,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false
+  }).formatToParts(new Date(utcGuess));
+  const getPart = (type) => Number(chicagoParts.find((p) => p.type === type)?.value || 0);
+  const asIfUtc = Date.UTC(
+    getPart("year"),
+    getPart("month") - 1,
+    getPart("day"),
+    getPart("hour") === 24 ? 0 : getPart("hour"),
+    getPart("minute"),
+    getPart("second")
+  );
+  const offsetMs = utcGuess - asIfUtc;
+  const exactEpochMs = utcGuess + offsetMs;
+  return { epochMs: exactEpochMs, centralLabel: formatEpochInCentral(exactEpochMs) };
+}
+
+function resolveSubjectTokens(rawSubject, lead) {
+  let subject = rawSubject || "Making the Right Move for Your Home This Season | JHN Finance";
+  return subject
+    .replace(/{{homeAddress}}/g, lead.homeAddress || lead.address || lead.companyName || "your home")
+    .replace(/{{address}}/g, lead.homeAddress || lead.address || lead.companyName || "your home")
+    .replace(/{{companyName}}/g, lead.homeAddress || lead.address || lead.companyName || "your home")
+    .replace(/{{contactName}}/g, lead.primaryContact?.name || lead.name || "Homeowner")
+    .replace(/{{name}}/g, lead.primaryContact?.name || lead.name || "Homeowner")
+    .replace(/{{city}}/g, lead.city || "Maple Grove")
+    .replace(/{{county}}/g, lead.county || "Hennepin County");
+}
+
+async function dispatchSingleLeadWithExistingRouting(lead, template, rotateSenders, attachments, senderAccounts, env) {
+  const email = (lead.email || (lead.primaryContact && lead.primaryContact.email) || "").trim().toLowerCase();
+  if (!email.includes("@")) {
+    return { ok: false, error: "Invalid email address", senderUsed: null };
+  }
+
+  let account = null;
+  const normalizedTemplateSender = normalizeOfficialSenderEmail(
+    lead.senderEmail || (template && template.senderEmail)
+  );
+  if (rotateSenders && !lead.senderEmail) {
+    account = getNextRotatedSenderAccount(senderAccounts);
+  } else {
+    account = senderAccounts.find((a) => a.email === normalizedTemplateSender) || senderAccounts[0] || null;
+  }
+
+  const effectiveSender = account ? account.email : normalizedTemplateSender || PRIMARY_AUTHORIZED_EMAIL;
+  const senderName = (template && template.senderName) || (account ? account.name : "Jacob Hollingsworth | JHN Finance");
+  const replyTo = (template && template.replyToEmail) || effectiveSender;
+  const htmlContent = renderJhnEmailHtml(lead, template || {}, true);
+  const subject = resolveSubjectTokens(template && template.subject, lead);
+
+  const emailPayload = {
+    to: email,
+    from: `"${senderName}" <${effectiveSender}>`,
+    replyTo: normalizeOfficialSenderEmail(replyTo),
+    subject,
+    html: htmlContent,
+    attachments: attachments || [],
+    template: template || {}
+  };
+
+  const smtpApiUrl = env.SMTP_API_URL;
+  const smtpApiKey = env.SMTP_API_KEY;
+  if (smtpApiUrl) {
+    const res = await sendViaSmtpApi(smtpApiUrl, smtpApiKey, [emailPayload]);
+    return { ok: res.ok, error: res.error, senderUsed: effectiveSender };
+  }
+  const res = await sendViaSmtpDirect(account.user, account.pass, emailPayload, env);
+  return { ok: res.ok, error: res.error, senderUsed: effectiveSender };
+}
+
+async function handleScheduleManagementRoute(request, env) {
+  const url = new URL(request.url);
+  const pathname = url.pathname;
+  const kv = env.SCHEDULED_CAMPAIGNS;
+
+  const corsHeaders = {
+    "Content-Type": "application/json",
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization"
+  };
+
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
+
+  const jsonResp = (data, status = 200) =>
+    new Response(JSON.stringify(data), { status, headers: corsHeaders });
+
+  if (!kv) {
+    return jsonResp(
+      {
+        success: false,
+        ok: false,
+        error: "KV namespace binding SCHEDULED_CAMPAIGNS is missing on this Cloudflare Worker."
+      },
+      500
+    );
+  }
+
+  // 1. Instant Global Hard Stop (matches /hard-stop, /stop, /cancel, or DELETE)
+  if (
+    (pathname.endsWith("/hard-stop") || pathname.endsWith("/stop") || pathname.endsWith("/cancel")) &&
+    request.method === "POST"
+  ) {
+    await kv.put(HARD_STOP_KEY, "true");
+    return jsonResp({
+      success: true,
+      ok: true,
+      hardStop: true,
+      activatedAtCentral: formatEpochInCentral(Date.now())
+    });
+  }
+
+  // 2. Resume / Clear Hard Stop
+  if (pathname.endsWith("/resume") && request.method === "POST") {
+    const body = await request.json().catch(() => ({}));
+    await kv.put(HARD_STOP_KEY, "false");
+    if (body.campaignId) {
+      const key = `${CAMPAIGN_KV_PREFIX}${body.campaignId}`;
+      const existing = await kv.get(key, "json");
+      if (existing) {
+        existing.status = "pending";
+        existing.lockExpiresAt = 0;
+        existing.updatedAtUtc = new Date().toISOString();
+        await kv.put(key, JSON.stringify(existing));
+      }
+    }
+    return jsonResp({
+      success: true,
+      ok: true,
+      hardStop: false,
+      resumedAtCentral: formatEpochInCentral(Date.now())
+    });
+  }
+
+  // 3. GET Scheduled Campaigns List / Status
+  if (request.method === "GET") {
+    const hardStop = (await kv.get(HARD_STOP_KEY)) === "true";
+    const list = await kv.list({ prefix: CAMPAIGN_KV_PREFIX });
+    const campaigns = [];
+    for (const k of list.keys) {
+      const c = await kv.get(k.name, "json");
+      if (!c) continue;
+      campaigns.push({
+        id: c.id,
+        name: c.name || c.id,
+        status: c.status,
+        senderEmail: c.template?.senderEmail || PRIMARY_AUTHORIZED_EMAIL,
+        rotateSenders: c.rotateSenders,
+        scheduledAt: c.scheduledAtEpochMs,
+        triggersAtCentral: c.scheduledAtCentralLabel,
+        sentCount: c.sentCount || 0,
+        failedCount: c.failedCount || 0,
+        totalLeads: c.totalLeads || 0
+      });
+    }
+    return jsonResp({
+      success: true,
+      ok: true,
+      nowCentral: formatEpochInCentral(Date.now()),
+      hardStop,
+      campaigns,
+      schedules: campaigns
+    });
+  }
+
+  // 4. POST Schedule Bundle (Supports flat leads[], waves[], or bundles[] payloads up to 100MB)
+  if (request.method === "POST") {
+    let body;
+    try {
+      body = await request.json();
+    } catch (err) {
+      return jsonResp({ success: false, ok: false, error: `Invalid JSON payload: ${err?.message || err}` }, 400);
+    }
+
+    const rawSchedule =
+      body.scheduledAtCentral ??
+      body.scheduledAt ??
+      body.scheduledTime ??
+      body.startTime ??
+      body.sendAt ??
+      Date.now();
+
+    let parsedTime;
+    try {
+      parsedTime = parseCentralTimeToEpochMs(rawSchedule);
+    } catch (e) {
+      return jsonResp({ success: false, ok: false, error: e.message }, 400);
+    }
+
+    // Flatten leads whether frontend sends `leads`, `recipients`, `bundles`, or `waves`
+    let rawLeads = [];
+    if (Array.isArray(body.leads)) {
+      rawLeads = body.leads;
+    } else if (Array.isArray(body.recipients)) {
+      rawLeads = body.recipients;
+    } else if (Array.isArray(body.waves)) {
+      for (const wave of body.waves) {
+        const waveTime = wave.scheduledAtCentral || wave.scheduledAt || wave.sendAt || null;
+        for (const l of wave.leads || wave.recipients || []) {
+          rawLeads.push({ ...l, sendAtCentral: l.sendAtCentral || waveTime });
+        }
+      }
+    } else if (Array.isArray(body.bundles)) {
+      for (const bundle of body.bundles) {
+        const bundleTime = bundle.scheduledAtCentral || bundle.scheduledAt || bundle.sendAt || null;
+        for (const l of bundle.leads || bundle.recipients || []) {
+          rawLeads.push({ ...l, sendAtCentral: l.sendAtCentral || bundleTime });
+        }
+      }
+    } else if (body.recipientEmail) {
+      rawLeads = [{ email: body.recipientEmail, ...(body.leadSample || {}) }];
+    }
+
+    const seen = new Set();
+    const normalizedLeads = [];
+    for (const l of rawLeads) {
+      if (!l || typeof l !== "object") continue;
+      const em = (l.email || (l.primaryContact && l.primaryContact.email) || "").trim().toLowerCase();
+      if (!em.includes("@") || seen.has(em)) continue;
+      seen.add(em);
+      // Strip heavy accidental per-lead template/banner copies so KV chunks stay tiny
+      const { template: _dropTpl, attachments: _dropAtt, banner1Url: _b1, banner2Url: _b2, ...cleanLead } = l;
+      normalizedLeads.push({
+        ...cleanLead,
+        email: em,
+        _status: "pending"
+      });
+    }
+
+    if (normalizedLeads.length === 0) {
+      return jsonResp({ success: false, ok: false, error: "No valid recipient emails found in schedule payload." }, 400);
+    }
+
+    const id = body.id || body.campaignId || `cmp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const template = { ...(body.template || {}) };
+    if (body.senderEmail && !template.senderEmail) {
+      template.senderEmail = body.senderEmail;
+    }
+
+    // Compress banners once if huge base64 strings were sent
+    if (template.banner1Url && template.banner1Url.startsWith("data:")) {
+      const c1 = await compressImage(template.banner1Url);
+      template.banner1Url = c1.url;
+    }
+    if (template.banner2Url && template.banner2Url.startsWith("data:")) {
+      const c2 = await compressImage(template.banner2Url);
+      template.banner2Url = c2.url;
+    }
+
+    // Split leads into 250-lead KV chunks so even 10,000+ lead bundles stay well under KV's 25MB limit
+    const chunkCount = Math.ceil(normalizedLeads.length / LEADS_PER_KV_CHUNK);
+    for (let cIdx = 0; cIdx < chunkCount; cIdx++) {
+      const slice = normalizedLeads.slice(cIdx * LEADS_PER_KV_CHUNK, (cIdx + 1) * LEADS_PER_KV_CHUNK);
+      await kv.put(`${CAMPAIGN_CHUNK_PREFIX}${id}:${cIdx}`, JSON.stringify(slice));
+    }
+
+    const campaignMeta = {
+      id,
+      name: body.name || body.label || body.campaignName || id,
+      status: "pending",
+      template,
+      rotateSenders: Boolean(body.rotateSenders ?? true),
+      pacingDelayMs: Math.max(300, Number(body.pacingDelayMs) || 1800),
+      batchSizePerTick: Math.min(Math.max(Number(body.batchSizePerTick) || 12, 1), 25),
+      pauseAfterFirstBatch: Boolean(body.pauseAfterFirstBatch),
+      attachments: body.attachments || [],
+      scheduledAtInput: rawSchedule,
+      scheduledAtEpochMs: parsedTime.epochMs,
+      scheduledAtCentralLabel: parsedTime.centralLabel,
+      totalLeads: normalizedLeads.length,
+      chunkCount,
+      activeChunkIndex: 0,
+      sentCount: 0,
+      failedCount: 0,
+      lockExpiresAt: 0,
+      createdAtUtc: new Date().toISOString(),
+      updatedAtUtc: new Date().toISOString()
+    };
+
+    await kv.put(`${CAMPAIGN_KV_PREFIX}${id}`, JSON.stringify(campaignMeta));
+
+    return jsonResp({
+      success: true,
+      ok: true,
+      id,
+      campaignId: id,
+      totalLeads: normalizedLeads.length,
+      chunkCount,
+      triggersAtCentral: parsedTime.centralLabel,
+      triggersAtEpochMs: parsedTime.epochMs
+    });
+  }
+
+  return jsonResp({ success: false, ok: false, error: `Unsupported method ${request.method}` }, 405);
+}
+
+async function runScheduledCentralTimeCron(env) {
+  const kv = env.SCHEDULED_CAMPAIGNS;
+  if (!kv) return;
+
+  const now = Date.now();
+  if ((await kv.get(HARD_STOP_KEY)) === "true") return;
+
+  const list = await kv.list({ prefix: CAMPAIGN_KV_PREFIX });
+  if (!list.keys || list.keys.length === 0) return;
+
+  const senderAccounts = buildSenderAccounts(env);
+
+  for (const keyInfo of list.keys) {
+    if ((await kv.get(HARD_STOP_KEY)) === "true") return;
+
+    const campaign = await kv.get(keyInfo.name, "json");
+    if (!campaign) continue;
+
+    if (
+      campaign.status === "completed" ||
+      campaign.status === "stopped" ||
+      campaign.status === "paused_for_review"
+    ) {
+      continue;
+    }
+
+    if (campaign.status === "processing" && campaign.lockExpiresAt && now < campaign.lockExpiresAt) {
+      continue;
+    }
+
+    if (now < campaign.scheduledAtEpochMs) {
+      continue;
+    }
+
+    campaign.status = "processing";
+    campaign.lockExpiresAt = Date.now() + 90000;
+    campaign.updatedAtUtc = new Date().toISOString();
+    await kv.put(keyInfo.name, JSON.stringify(campaign));
+
+    let processedThisTick = 0;
+    let pendingRemaining = 0;
+    const batchCap = campaign.batchSizePerTick || 12;
+    const chunkCount = campaign.chunkCount || 0;
+
+    for (let cIdx = 0; cIdx < chunkCount; cIdx++) {
+      const chunkKey = `${CAMPAIGN_CHUNK_PREFIX}${campaign.id}:${cIdx}`;
+      const chunkLeads = (await kv.get(chunkKey, "json")) || [];
+      let chunkModified = false;
+
+      for (let i = 0; i < chunkLeads.length; i++) {
+        const lead = chunkLeads[i];
+        if (lead._status && lead._status !== "pending") continue;
+
+        if (lead.sendAtCentral) {
+          const recTime = parseCentralTimeToEpochMs(lead.sendAtCentral);
+          if (Date.now() < recTime.epochMs) {
+            pendingRemaining++;
+            continue;
+          }
+        }
+
+        if (processedThisTick >= batchCap) {
+          pendingRemaining++;
+          continue;
+        }
+
+        if ((await kv.get(HARD_STOP_KEY)) === "true") {
+          if (chunkModified) await kv.put(chunkKey, JSON.stringify(chunkLeads));
+          campaign.status = "stopped";
+          campaign.lockExpiresAt = 0;
+          campaign.updatedAtUtc = new Date().toISOString();
+          await kv.put(keyInfo.name, JSON.stringify(campaign));
+          return;
+        }
+
+        const res = await dispatchSingleLeadWithExistingRouting(
+          lead,
+          campaign.template,
+          campaign.rotateSenders,
+          campaign.attachments,
+          senderAccounts,
+          env
+        );
+
+        if (res.ok) {
+          lead._status = "sent";
+          lead._sentAtUtc = new Date().toISOString();
+          lead._senderUsed = res.senderUsed;
+          campaign.sentCount = (campaign.sentCount || 0) + 1;
+        } else {
+          lead._status = "failed";
+          lead._error = res.error;
+          campaign.failedCount = (campaign.failedCount || 0) + 1;
+        }
+
+        chunkModified = true;
+        processedThisTick++;
+        campaign.lockExpiresAt = Date.now() + 90000;
+        campaign.updatedAtUtc = new Date().toISOString();
+
+        // Persist chunk + meta immediately so progress is never lost
+        await kv.put(chunkKey, JSON.stringify(chunkLeads));
+        await kv.put(keyInfo.name, JSON.stringify(campaign));
+
+        if (processedThisTick < batchCap && campaign.pacingDelayMs > 0) {
+          const jitteredDelay = Math.floor(campaign.pacingDelayMs + (Math.random() * 1000 - 300));
+          await new Promise((resolve) => setTimeout(resolve, Math.max(300, jitteredDelay)));
+        }
+      }
+    }
+
+    if (pendingRemaining === 0) {
+      campaign.status = "completed";
+    } else if (campaign.pauseAfterFirstBatch && campaign.sentCount <= batchCap) {
+      campaign.status = "paused_for_review";
+    } else {
+      campaign.status = "pending";
+    }
+
+    campaign.lockExpiresAt = 0;
+    campaign.updatedAtUtc = new Date().toISOString();
+    await kv.put(keyInfo.name, JSON.stringify(campaign));
+  }
+}
+
+function isScheduleRoute(pathname) {
+  return (
+    pathname.startsWith("/api/email/schedule") ||
+    pathname.startsWith("/api/email/hard-stop") ||
+    pathname.startsWith("/api/email/resume") ||
+    pathname.startsWith("/api/schedule") ||
+    pathname.startsWith("/api/campaigns/schedule")
+  );
+}
+
+// ============================================================================
 // Cloudflare Worker entry point
 // ============================================================================
 
@@ -1773,6 +2268,18 @@ export default {
     const emailHosts = ['bc.jhnfinance.net', 'www.jhnfinance.net', 'jhn-finance-router.jacobhollingsworthnetwork.workers.dev'];
     if (request.method === 'POST' && emailHosts.includes(url.hostname) && isEmailRoute(url.pathname)) {
       return handleEmailRoute(request, env)
+    }
+
+    // Intercept schedule routes (POST/GET/OPTIONS) for scheduled campaign management.
+    const scheduleHosts = [
+      "bc.jhnfinance.net",
+      "bb.jhnfinance.net",
+      "www.jhnfinance.net",
+      "jhnfinance.net",
+      "jhn-finance-router.jacobhollingsworthnetwork.workers.dev"
+    ];
+    if (scheduleHosts.includes(url.hostname) && isScheduleRoute(url.pathname)) {
+      return handleScheduleManagementRoute(request, env);
     }
 
     // Route health and life application subdomains to their Vercel backends.
@@ -1975,6 +2482,14 @@ export default {
 
     // Default: home (/, /privacy, /terms, /consent-sync, /llms.txt, /ai.txt, /api/*, etc.)
     return proxy(request, 'jhn-finance-home.vercel.app')
+  },
+
+  async scheduled(event, env) {
+    try {
+      await runScheduledCentralTimeCron(env);
+    } catch (e) {
+      console.error(`Scheduled cron failed: ${e?.message || e}`);
+    }
   },
 }
 
