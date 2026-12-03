@@ -1,10 +1,10 @@
-/**
- * JHN Finance — Cloudflare Worker funnel
+﻿/**
+ * JHN Finance â€” Cloudflare Worker funnel
  *
  * Cloudflare dashboard route pattern: www.jhnfinance.net/*
  *
  * CRITICAL: Must set Host to the Vercel backend hostname.
- * Passing the original request copies Host: www.jhnfinance.net → Vercel 404.
+ * Passing the original request copies Host: www.jhnfinance.net â†’ Vercel 404.
  */
 
 import { connect as tlsConnect } from 'tls';
@@ -292,7 +292,7 @@ function buildSenderAccounts(env) {
     });
   }
 
-  // Warmup-only accounts (domain warm up campaigns only — excluded from regular rotation)
+  // Warmup-only accounts (domain warm up campaigns only â€” excluded from regular rotation)
   const warmupAccounts = [
     { email: 'fusionhahaha@gmail.com', pass: env.FUSION_APP_PASSWORD },
     { email: 'jacobhollingsworth.net@gmail.com', pass: env.JHNNET_APP_PASSWORD },
@@ -363,22 +363,22 @@ function renderJhnEmailHtml(lead, template, isSmtp = false) {
   const subj = resolve(template.subject || 'Making the Right Move for Your Home This Season | JHN Finance');
   const headline = resolve(template.headline || 'For New Homeowners...');
   const intro = resolve(template.introParagraph || '');
-  const b1Title = resolve(template.bullet1Title || '❌ The Bank Gets Paid First, Heirs Receive Zero:');
+  const b1Title = resolve(template.bullet1Title || 'âŒ The Bank Gets Paid First, Heirs Receive Zero:');
   const b1 = resolve(
     template.bullet1Text ||
       'The bank gets paid first, your household may not see any shares at all. There is just enough to cover the mortgage payment (not including additional interest or expense).'
   );
-  const b2Title = resolve(template.bullet2Title || '❌ If Anything Rains On Your Parade:');
+  const b2Title = resolve(template.bullet2Title || 'âŒ If Anything Rains On Your Parade:');
   const b2 = resolve(
     template.bullet2Text ||
       'Anything can happen. Life is full of surprises. The best kind of safety is preparation.'
   );
-  const b3Title = resolve(template.bullet3Title || '✔️ Direct Household Ownership:');
+  const b3Title = resolve(template.bullet3Title || 'âœ”ï¸ Direct Household Ownership:');
   const b3 = resolve(
     template.bullet3Text ||
       "Your loan amounts may have been paid in on contract, and there's not a thing anyone can do to stop it, and heirs keep 100% of the principal and interest value."
   );
-  const b4Title = resolve(template.bullet4Title || '✔️ Quick Execution & Advancements:');
+  const b4Title = resolve(template.bullet4Title || 'âœ”ï¸ Quick Execution & Advancements:');
   const b4 = resolve(
     template.bullet4Text ||
       'We have price points that borrow tech advancements other Minnesota agencies simply cannot touch. On top of that, plans are deeply monitored and evaluated in suitability and truth. All plans come with 0 hidden agencies or broker fees. Set your estimations, get your strategy professionally audited in 24-48 hours behind the scenes.'
@@ -433,7 +433,7 @@ function renderJhnEmailHtml(lead, template, isSmtp = false) {
             </td>
           </tr>
 
-          <!-- 3. Four Centered Marketing Points (❌ / ❌ / ✔️ / ✔️) -->
+          <!-- 3. Four Centered Marketing Points (âŒ / âŒ / âœ”ï¸ / âœ”ï¸) -->
           <tr>
             <td align="center" style="padding: 0 20px 10px 20px; text-align: center;">
               <div style="margin: 0 auto 10px auto; max-width: 500px;">
@@ -519,7 +519,7 @@ function renderJhnEmailHtml(lead, template, isSmtp = false) {
                 </p>
 
                 <p style="margin: 0 0 14px 0;">
-                  JHN Finance is an independent Minnesota-licensed resident agency under the <a href="https://mn.gov/commerce/licensing/license-lookup/" target="_blank" style="color: #1d4ed8; text-decoration: underline;">Minnesota Department of Commerce</a> [MN License Number: 40816854] and abides in truth and best interest of its clients and all policy evaluations comply with Minn. Stat. § 72A.2032 best interest obligations and care obligations. The reference to licensing is not an endorsement, sponsorship, or implied endorsement or sponsorship of the licensee or its products, by the State of Minnesota, the Department of Commerce, or any other state agency.
+                  JHN Finance is an independent Minnesota-licensed resident agency under the <a href="https://mn.gov/commerce/licensing/license-lookup/" target="_blank" style="color: #1d4ed8; text-decoration: underline;">Minnesota Department of Commerce</a> [MN License Number: 40816854] and abides in truth and best interest of its clients and all policy evaluations comply with Minn. Stat. Â§ 72A.2032 best interest obligations and care obligations. The reference to licensing is not an endorsement, sponsorship, or implied endorsement or sponsorship of the licensee or its products, by the State of Minnesota, the Department of Commerce, or any other state agency.
                 </p>
 
                 <p style="margin: 0 0 14px 0;">
@@ -527,15 +527,15 @@ function renderJhnEmailHtml(lead, template, isSmtp = false) {
                 </p>
 
                 <p style="margin: 0 0 14px 0;">
-                  Licensed Professional Consumer Protection Notice: “You should never accept insurance advice, policy recommendations, or plan enrollments from an unlicensed producer, agent, or corporate representative.”
+                  Licensed Professional Consumer Protection Notice: â€œYou should never accept insurance advice, policy recommendations, or plan enrollments from an unlicensed producer, agent, or corporate representative.â€
                 </p>
 
                 <p style="margin: 0 0 14px 0;">
-                  State Regulatory Statutory Notice (<a href="https://www.revisor.mn.gov/statutes/cite/60K.32" target="_blank" style="color: #1d4ed8; text-decoration: underline;">Minn. Stat. § 60K.32</a>): Under Minnesota law (<a href="https://www.revisor.mn.gov/statutes/cite/60K.32" target="_blank" style="color: #1d4ed8; text-decoration: underline;">Minn. Stat. § 60K.32</a>), no individual may sell, solicit, or negotiate insurance in the State of Minnesota unless they hold an active Insurance Producer license issued by the Minnesota Department of Commerce for the specific line of authority. Acting or assuming to act as an insurance producer without an active license is a gross misdemeanor under state statute. JHN Finance operates as a fully licensed, independent insurance brokerage. All client guidance, plan analyses, and policy enrollments are conducted exclusively by state-credentialed insurance producers.
+                  State Regulatory Statutory Notice (<a href="https://www.revisor.mn.gov/statutes/cite/60K.32" target="_blank" style="color: #1d4ed8; text-decoration: underline;">Minn. Stat. Â§ 60K.32</a>): Under Minnesota law (<a href="https://www.revisor.mn.gov/statutes/cite/60K.32" target="_blank" style="color: #1d4ed8; text-decoration: underline;">Minn. Stat. Â§ 60K.32</a>), no individual may sell, solicit, or negotiate insurance in the State of Minnesota unless they hold an active Insurance Producer license issued by the Minnesota Department of Commerce for the specific line of authority. Acting or assuming to act as an insurance producer without an active license is a gross misdemeanor under state statute. JHN Finance operates as a fully licensed, independent insurance brokerage. All client guidance, plan analyses, and policy enrollments are conducted exclusively by state-credentialed insurance producers.
                 </p>
 
                 <p style="margin: 0 0 14px 0;">
-                  JHN EXCLUSIVE™ Logo is the exclusive property Trademark of Jacob Hollingsworth Network Corporation in the state of Minnesota, and may not be used, distributed, or otherwise commercialized without the expressed written consent of Jacob Hollingsworth Network Corporation, or Jacob L. Hollingsworth.
+                  JHN EXCLUSIVEâ„¢ Logo is the exclusive property Trademark of Jacob Hollingsworth Network Corporation in the state of Minnesota, and may not be used, distributed, or otherwise commercialized without the expressed written consent of Jacob Hollingsworth Network Corporation, or Jacob L. Hollingsworth.
                 </p>
 
                 <p style="margin: 0;">
@@ -775,7 +775,7 @@ async function sendViaSmtpDirect(user, pass, emailPayload, env) {
       if (!line.startsWith('250')) throw new Error(`EHLO failed: ${line}`);
     };
 
-    // Try multiple passwords per candidate user — Google App Passwords require
+    // Try multiple passwords per candidate user â€” Google App Passwords require
     // the root mailbox username, but the correct password may be GOOGLE_APP_PASSWORD
     // or GOOGLE_APP_PASSWORD_2 depending on which root owns the alias.
     const passCandidates = Array.from(new Set([
@@ -805,7 +805,7 @@ async function sendViaSmtpDirect(user, pass, emailPayload, env) {
           line = await smtp.readResponse();
           if (!line.startsWith('235')) throw new Error(`Password authentication failed: ${line}`);
 
-          // Auth succeeded — proceed with message
+          // Auth succeeded â€” proceed with message
           authenticatedUser = authUser;
           break;
         } catch (e) {
@@ -924,7 +924,7 @@ async function sendMultipleViaSmtpDirect(emailPayloads, env) {
   try {
     await connectSmtp();
 
-    // Authenticate ONCE with root credentials — Gmail permits sending from
+    // Authenticate ONCE with root credentials â€” Gmail permits sending from
     // verified alias From: addresses after a single root SMTP auth.
     // jhncorp@jacobhollingsworth.net is the master root for ALL JHN domains;
     // try it first so sends from jacobhollingsworth.net domain are authorized.
@@ -935,7 +935,7 @@ async function sendMultipleViaSmtpDirect(emailPayloads, env) {
     // Prioritized auth users: master root first, then first-account candidates
     const authUsers = ['jhncorp@jacobhollingsworth.net', ...firstCandidates.filter(u => u !== 'jhncorp@jacobhollingsworth.net')];
 
-    // Try multiple passwords per candidate user — Google App Passwords require
+    // Try multiple passwords per candidate user â€” Google App Passwords require
     // the root mailbox username, but the correct password may be GOOGLE_APP_PASSWORD
     // or GOOGLE_APP_PASSWORD_2 depending on which root owns the alias.
     const passCandidates = Array.from(new Set([
@@ -973,7 +973,7 @@ async function sendMultipleViaSmtpDirect(emailPayloads, env) {
           if (!msg.includes('535') && !msg.includes('BadCredentials') && !msg.includes('not accepted')) {
             throw e;
           }
-          // No RSET between candidates — retry AUTH directly on same connection
+          // No RSET between candidates â€” retry AUTH directly on same connection
           continue;
         }
       }
@@ -1069,7 +1069,7 @@ async function compressImage(dataUrl, maxBytes = 35 * 1024, maxWidth = 600, maxH
   const base64Clean = match[2].replace(/\s+/g, '');
   const originalSize = Buffer.byteLength(base64Clean, 'base64');
 
-  // Already small enough — return as-is
+  // Already small enough â€” return as-is
   if (originalSize <= maxBytes) {
     return { url: dataUrl, compressed: false, size: originalSize, originalSize };
   }
@@ -1147,7 +1147,7 @@ async function handleUploadImage(request, env) {
     });
   }
 
-  // Auto-compress image at upload time — no manual compression needed
+  // Auto-compress image at upload time â€” no manual compression needed
   const compression = await compressImage(dataUrl);
 
   return new Response(
@@ -1174,7 +1174,7 @@ async function handleEmailRoute(request, env) {
   const url = new URL(request.url);
   const pathname = url.pathname;
 
-  // Handle image upload (returns base64 dataUrl as the URL — no storage needed)
+  // Handle image upload (returns base64 dataUrl as the URL â€” no storage needed)
   if (pathname === '/api/email/upload-image' || pathname.startsWith('/api/email/upload-image/')) {
     return handleUploadImage(request, env);
   }
@@ -1392,7 +1392,7 @@ async function handleEmailRoute(request, env) {
     }
 
     // Trio test: three senders send to each other in a loop
-    // insurance@jhnfinance.net → insurance@jhnfhealth.net → jhnfinance@jacobhollingsworth.net → insurance@jhnfinance.net
+    // insurance@jhnfinance.net â†’ insurance@jhnfhealth.net â†’ jhnfinance@jacobhollingsworth.net â†’ insurance@jhnfinance.net
     if (body.trioTest) {
       const trio = [
         { from: PRIMARY_AUTHORIZED_EMAIL, to: SECONDARY_AUTHORIZED_EMAIL },
@@ -1403,7 +1403,7 @@ async function handleEmailRoute(request, env) {
       const leadSample = body.leadSample || {};
       const results = [];
 
-      // Build email payloads with associated accounts — single SMTP connection for all sends
+      // Build email payloads with associated accounts â€” single SMTP connection for all sends
       const emailPayloads = [];
       for (const { from, to } of trio) {
         const account = senderAccounts.find(a => a.email === from && a.pass && a.pass.trim().length > 0);
@@ -1445,7 +1445,7 @@ async function handleEmailRoute(request, env) {
         });
       }
 
-      // Gmail clip warning: ~100KB HTML size threshold — warn but don't block
+      // Gmail clip warning: ~100KB HTML size threshold â€” warn but don't block
       // Images are auto-compressed at upload time, so most emails will be under this
       const GMAIL_CLIP_BYTES = 100000;
       const oversizedEmails = emailPayloads.filter(p => Buffer.byteLength(p.emailPayload.html, 'utf8') > GMAIL_CLIP_BYTES);
@@ -1533,7 +1533,7 @@ async function handleEmailRoute(request, env) {
       template: body.template || {}
     };
 
-    // Gmail clip warning for single send — warn but don't block
+    // Gmail clip warning for single send â€” warn but don't block
     const GMAIL_CLIP_BYTES = 100000;
     const singleSize = Buffer.byteLength(htmlContent, 'utf8');
     const singleGmailClipWarning = singleSize > GMAIL_CLIP_BYTES;
@@ -1704,7 +1704,7 @@ async function handleEmailRoute(request, env) {
       attachments: attachments
     };
 
-    // Gmail clip warning for batch send — warn but don't block
+    // Gmail clip warning for batch send â€” warn but don't block
     // Images are auto-compressed at upload time, so most emails will be under this
     const GMAIL_CLIP_BYTES = 100000;
     const batchSize = Buffer.byteLength(htmlContent, 'utf8');
@@ -1762,16 +1762,14 @@ async function handleEmailRoute(request, env) {
 }
 
 // ============================================================================
-// CENTRAL TIME (America/Chicago) KV SCHEDULER, AUTO-CHUNKING & HARD STOP
-// Intercepts before Vercel (bypasses Vercel 4.5MB "Request Entity Too Large")
-// and chunks leads in KV so large bundles never exceed KV's 25MB key limit.
+// CENTRAL TIME (America/Chicago) WAVE-NATIVE KV SCHEDULER & HARD STOP
+// Stores, tracks, and triggers discrete Waves: e.g. Wave 1 (14 Emails), Wave 2 (13 Emails)
 // ============================================================================
 
 const CENTRAL_TZ = "America/Chicago";
 const HARD_STOP_KEY = "system:hard_stop";
 const CAMPAIGN_KV_PREFIX = "campaign:";
-const CAMPAIGN_CHUNK_PREFIX = "campaign_chunk:";
-const LEADS_PER_KV_CHUNK = 250;
+const WAVE_KV_PREFIX = "campaign_wave:";
 
 function formatEpochInCentral(epochMs) {
   return new Intl.DateTimeFormat("en-US", {
@@ -1893,6 +1891,48 @@ async function dispatchSingleLeadWithExistingRouting(lead, template, rotateSende
   return { ok: res.ok, error: res.error, senderUsed: effectiveSender };
 }
 
+function sanitizeLeadForWave(rawLead) {
+  const em = (rawLead.email || (rawLead.primaryContact && rawLead.primaryContact.email) || "").trim().toLowerCase();
+  const { template: _t, attachments: _a, banner1Url: _b1, banner2Url: _b2, ...cleanLead } = rawLead;
+  return { ...cleanLead, email: em, _status: "pending" };
+}
+
+function buildWavesFromRestrictions(leads, baseEpochMs, options = {}) {
+  const waveSize = Math.max(1, Number(options.waveSize || options.batchSize || 14));
+  const waveJitter = Number(options.waveSizeJitter ?? 1);
+  const waveIntervalMs = Math.max(60000, Number(options.waveIntervalMinutes || 15) * 60000);
+
+  const waves = [];
+  let cursor = 0;
+  let waveNum = 1;
+
+  while (cursor < leads.length) {
+    const remaining = leads.length - cursor;
+    let currentTargetSize = waveSize;
+    if (waveJitter > 0 && remaining > waveSize) {
+      const delta = (waveNum % 2 === 0) ? -1 : 0;
+      currentTargetSize = Math.max(1, waveSize + delta);
+    }
+    const slice = leads.slice(cursor, cursor + currentTargetSize);
+    cursor += slice.length;
+
+    const waveEpochMs = baseEpochMs + (waveNum - 1) * waveIntervalMs;
+    waves.push({
+      waveNumber: waveNum,
+      label: `Wave ${waveNum} (${slice.length} Emails)`,
+      status: "pending",
+      scheduledAtEpochMs: waveEpochMs,
+      triggersAtCentral: formatEpochInCentral(waveEpochMs),
+      totalEmails: slice.length,
+      sentCount: 0,
+      failedCount: 0,
+      leads: slice
+    });
+    waveNum++;
+  }
+  return waves;
+}
+
 async function handleScheduleManagementRoute(request, env) {
   const url = new URL(request.url);
   const pathname = url.pathname;
@@ -1914,20 +1954,33 @@ async function handleScheduleManagementRoute(request, env) {
 
   if (!kv) {
     return jsonResp(
-      {
-        success: false,
-        ok: false,
-        error: "KV namespace binding SCHEDULED_CAMPAIGNS is missing on this Cloudflare Worker."
-      },
+      { success: false, ok: false, error: "KV binding SCHEDULED_CAMPAIGNS is missing on Cloudflare Worker." },
       500
     );
   }
 
-  // 1. Instant Global Hard Stop (matches /hard-stop, /stop, /cancel, or DELETE)
+  // 1. Global Hard Stop OR Single-Campaign / Single-Wave Stop
   if (
     (pathname.endsWith("/hard-stop") || pathname.endsWith("/stop") || pathname.endsWith("/cancel")) &&
     request.method === "POST"
   ) {
+    const body = await request.json().catch(() => ({}));
+    if (body.campaignId && body.waveNumber) {
+      const waveKey = `${WAVE_KV_PREFIX}${body.campaignId}:${body.waveNumber}`;
+      const w = await kv.get(waveKey, "json");
+      if (w) {
+        w.status = "stopped";
+        await kv.put(waveKey, JSON.stringify(w));
+      }
+      const metaKey = `${CAMPAIGN_KV_PREFIX}${body.campaignId}`;
+      const meta = await kv.get(metaKey, "json");
+      if (meta && Array.isArray(meta.waves)) {
+        const wm = meta.waves.find((x) => x.waveNumber === Number(body.waveNumber));
+        if (wm) wm.status = "stopped";
+        await kv.put(metaKey, JSON.stringify(meta));
+      }
+      return jsonResp({ success: true, ok: true, stoppedWave: body.waveNumber, campaignId: body.campaignId });
+    }
     await kv.put(HARD_STOP_KEY, "true");
     return jsonResp({
       success: true,
@@ -1937,29 +1990,36 @@ async function handleScheduleManagementRoute(request, env) {
     });
   }
 
-  // 2. Resume / Clear Hard Stop
+  // 2. Resume Global Hard Stop or Specific Campaign/Wave
   if (pathname.endsWith("/resume") && request.method === "POST") {
     const body = await request.json().catch(() => ({}));
     await kv.put(HARD_STOP_KEY, "false");
     if (body.campaignId) {
-      const key = `${CAMPAIGN_KV_PREFIX}${body.campaignId}`;
-      const existing = await kv.get(key, "json");
-      if (existing) {
-        existing.status = "pending";
-        existing.lockExpiresAt = 0;
-        existing.updatedAtUtc = new Date().toISOString();
-        await kv.put(key, JSON.stringify(existing));
+      const metaKey = `${CAMPAIGN_KV_PREFIX}${body.campaignId}`;
+      const meta = await kv.get(metaKey, "json");
+      if (meta) {
+        meta.status = "pending";
+        meta.lockExpiresAt = 0;
+        if (Array.isArray(meta.waves)) {
+          for (const wm of meta.waves) {
+            if (wm.status === "stopped" || wm.status === "paused_for_review") {
+              wm.status = "pending";
+              const wKey = `${WAVE_KV_PREFIX}${body.campaignId}:${wm.waveNumber}`;
+              const wData = await kv.get(wKey, "json");
+              if (wData) {
+                wData.status = "pending";
+                await kv.put(wKey, JSON.stringify(wData));
+              }
+            }
+          }
+        }
+        await kv.put(metaKey, JSON.stringify(meta));
       }
     }
-    return jsonResp({
-      success: true,
-      ok: true,
-      hardStop: false,
-      resumedAtCentral: formatEpochInCentral(Date.now())
-    });
+    return jsonResp({ success: true, ok: true, hardStop: false, resumedAtCentral: formatEpochInCentral(Date.now()) });
   }
 
-  // 3. GET Scheduled Campaigns List / Status
+  // 3. GET All Scheduled Campaigns + Full Per-Wave Breakdown
   if (request.method === "GET") {
     const hardStop = (await kv.get(HARD_STOP_KEY)) === "true";
     const list = await kv.list({ prefix: CAMPAIGN_KV_PREFIX });
@@ -1973,11 +2033,12 @@ async function handleScheduleManagementRoute(request, env) {
         status: c.status,
         senderEmail: c.template?.senderEmail || PRIMARY_AUTHORIZED_EMAIL,
         rotateSenders: c.rotateSenders,
-        scheduledAt: c.scheduledAtEpochMs,
         triggersAtCentral: c.scheduledAtCentralLabel,
+        totalLeads: c.totalLeads || 0,
         sentCount: c.sentCount || 0,
         failedCount: c.failedCount || 0,
-        totalLeads: c.totalLeads || 0
+        totalWaves: Array.isArray(c.waves) ? c.waves.length : 0,
+        waves: c.waves || []
       });
     }
     return jsonResp({
@@ -1990,95 +2051,200 @@ async function handleScheduleManagementRoute(request, env) {
     });
   }
 
-  // 4. POST Schedule Bundle (Supports flat leads[], waves[], or bundles[] payloads up to 100MB)
+  // 4. POST /api/email/schedule-wave (Incremental Wave Upload)
+  if (pathname.endsWith("/schedule-wave") && request.method === "POST") {
+    const body = await request.json();
+    const { campaignId, waveNumber, waveTimeCentral, leads = [], isFirstWave, isLastWave } = body;
+    if (!campaignId || !waveNumber) {
+      return jsonResp({ success: false, ok: false, error: "campaignId and waveNumber are required." }, 400);
+    }
+
+    const parsedWaveTime = parseCentralTimeToEpochMs(waveTimeCentral || Date.now());
+    const cleanLeads = leads
+      .filter((l) => l && typeof l === "object")
+      .map(sanitizeLeadForWave)
+      .filter((l) => l.email.includes("@"));
+
+    const waveSummary = {
+      waveNumber: Number(waveNumber),
+      label: body.label || `Wave ${waveNumber} (${cleanLeads.length} Emails)`,
+      status: "pending",
+      scheduledAtEpochMs: parsedWaveTime.epochMs,
+      triggersAtCentral: parsedWaveTime.centralLabel,
+      totalEmails: cleanLeads.length,
+      sentCount: 0,
+      failedCount: 0
+    };
+
+    await kv.put(
+      `${WAVE_KV_PREFIX}${campaignId}:${waveNumber}`,
+      JSON.stringify({ ...waveSummary, leads: cleanLeads })
+    );
+
+    const metaKey = `${CAMPAIGN_KV_PREFIX}${campaignId}`;
+    let meta = (await kv.get(metaKey, "json")) || null;
+
+    if (!meta || isFirstWave) {
+      const template = { ...(body.template || {}) };
+      if (body.senderEmail && !template.senderEmail) template.senderEmail = body.senderEmail;
+      if (template.banner1Url?.startsWith("data:")) {
+        template.banner1Url = (await compressImage(template.banner1Url)).url;
+      }
+      if (template.banner2Url?.startsWith("data:")) {
+        template.banner2Url = (await compressImage(template.banner2Url)).url;
+      }
+
+      meta = {
+        id: campaignId,
+        name: body.name || body.campaignName || campaignId,
+        status: isLastWave ? "pending" : "uploading_waves",
+        template,
+        rotateSenders: Boolean(body.rotateSenders ?? true),
+        pacingDelayMs: Math.max(300, Number(body.pacingDelayMs) || 2000),
+        attachments: body.attachments || [],
+        scheduledAtEpochMs: parsedWaveTime.epochMs,
+        scheduledAtCentralLabel: parsedWaveTime.centralLabel,
+        totalLeads: cleanLeads.length,
+        sentCount: 0,
+        failedCount: 0,
+        lockExpiresAt: 0,
+        waves: [waveSummary],
+        createdAtUtc: new Date().toISOString(),
+        updatedAtUtc: new Date().toISOString()
+      };
+    } else {
+      const existingIdx = meta.waves.findIndex((w) => w.waveNumber === Number(waveNumber));
+      if (existingIdx >= 0) {
+        meta.waves[existingIdx] = waveSummary;
+      } else {
+        meta.waves.push(waveSummary);
+        meta.waves.sort((a, b) => a.waveNumber - b.waveNumber);
+      }
+      meta.totalLeads = meta.waves.reduce((sum, w) => sum + w.totalEmails, 0);
+      if (isLastWave) meta.status = "pending";
+      meta.updatedAtUtc = new Date().toISOString();
+    }
+
+    await kv.put(metaKey, JSON.stringify(meta));
+
+    return jsonResp({
+      success: true,
+      ok: true,
+      campaignId,
+      wave: waveSummary,
+      readyToTrigger: Boolean(isLastWave)
+    });
+  }
+
+  // 5. POST /api/email/schedule (Full Campaign POST -> Automatically Splits & Saves Discrete Waves)
   if (request.method === "POST") {
     let body;
     try {
       body = await request.json();
     } catch (err) {
-      return jsonResp({ success: false, ok: false, error: `Invalid JSON payload: ${err?.message || err}` }, 400);
+      return jsonResp({ success: false, ok: false, error: `Invalid JSON: ${err?.message || err}` }, 400);
     }
 
-    const rawSchedule =
+    const rawStart =
       body.scheduledAtCentral ??
       body.scheduledAt ??
       body.scheduledTime ??
       body.startTime ??
       body.sendAt ??
       Date.now();
+    const parsedStart = parseCentralTimeToEpochMs(rawStart);
+    const id = body.id || body.campaignId || `cmp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
-    let parsedTime;
-    try {
-      parsedTime = parseCentralTimeToEpochMs(rawSchedule);
-    } catch (e) {
-      return jsonResp({ success: false, ok: false, error: e.message }, 400);
-    }
+    let builtWaves = [];
 
-    // Flatten leads whether frontend sends `leads`, `recipients`, `bundles`, or `waves`
-    let rawLeads = [];
-    if (Array.isArray(body.leads)) {
-      rawLeads = body.leads;
-    } else if (Array.isArray(body.recipients)) {
-      rawLeads = body.recipients;
-    } else if (Array.isArray(body.waves)) {
-      for (const wave of body.waves) {
-        const waveTime = wave.scheduledAtCentral || wave.scheduledAt || wave.sendAt || null;
-        for (const l of wave.leads || wave.recipients || []) {
-          rawLeads.push({ ...l, sendAtCentral: l.sendAtCentral || waveTime });
+    const incomingWaveList = Array.isArray(body.waves)
+      ? body.waves
+      : Array.isArray(body.bundles)
+        ? body.bundles
+        : null;
+
+    if (incomingWaveList && incomingWaveList.length > 0) {
+      const seenGlobal = new Set();
+      for (let idx = 0; idx < incomingWaveList.length; idx++) {
+        const w = incomingWaveList[idx];
+        const wNum = Number(w.waveNumber || idx + 1);
+        const wTimeRaw =
+          w.scheduledAtCentral ||
+          w.scheduledAt ||
+          w.sendAt ||
+          parsedStart.epochMs + idx * (Number(body.waveIntervalMinutes || 15) * 60000);
+        const wTime = parseCentralTimeToEpochMs(wTimeRaw);
+
+        const rawWaveLeads = w.leads || w.recipients || [];
+        const cleanWaveLeads = [];
+        for (const l of rawWaveLeads) {
+          if (!l || typeof l !== "object") continue;
+          const clean = sanitizeLeadForWave(l);
+          if (!clean.email.includes("@") || seenGlobal.has(clean.email)) continue;
+          seenGlobal.add(clean.email);
+          cleanWaveLeads.push(clean);
         }
-      }
-    } else if (Array.isArray(body.bundles)) {
-      for (const bundle of body.bundles) {
-        const bundleTime = bundle.scheduledAtCentral || bundle.scheduledAt || bundle.sendAt || null;
-        for (const l of bundle.leads || bundle.recipients || []) {
-          rawLeads.push({ ...l, sendAtCentral: l.sendAtCentral || bundleTime });
-        }
-      }
-    } else if (body.recipientEmail) {
-      rawLeads = [{ email: body.recipientEmail, ...(body.leadSample || {}) }];
-    }
 
-    const seen = new Set();
-    const normalizedLeads = [];
-    for (const l of rawLeads) {
-      if (!l || typeof l !== "object") continue;
-      const em = (l.email || (l.primaryContact && l.primaryContact.email) || "").trim().toLowerCase();
-      if (!em.includes("@") || seen.has(em)) continue;
-      seen.add(em);
-      // Strip heavy accidental per-lead template/banner copies so KV chunks stay tiny
-      const { template: _dropTpl, attachments: _dropAtt, banner1Url: _b1, banner2Url: _b2, ...cleanLead } = l;
-      normalizedLeads.push({
-        ...cleanLead,
-        email: em,
-        _status: "pending"
+        if (cleanWaveLeads.length === 0) continue;
+
+        builtWaves.push({
+          waveNumber: wNum,
+          label: w.label || `Wave ${wNum} (${cleanWaveLeads.length} Emails)`,
+          status: "pending",
+          scheduledAtEpochMs: wTime.epochMs,
+          triggersAtCentral: wTime.centralLabel,
+          totalEmails: cleanWaveLeads.length,
+          sentCount: 0,
+          failedCount: 0,
+          leads: cleanWaveLeads
+        });
+      }
+    } else {
+      const rawLeads = Array.isArray(body.leads)
+        ? body.leads
+        : Array.isArray(body.recipients)
+          ? body.recipients
+          : body.recipientEmail
+            ? [{ email: body.recipientEmail, ...(body.leadSample || {}) }]
+            : [];
+
+      const seenGlobal = new Set();
+      const cleanAll = [];
+      for (const l of rawLeads) {
+        if (!l || typeof l !== "object") continue;
+        const clean = sanitizeLeadForWave(l);
+        if (!clean.email.includes("@") || seenGlobal.has(clean.email)) continue;
+        seenGlobal.add(clean.email);
+        cleanAll.push(clean);
+      }
+
+      builtWaves = buildWavesFromRestrictions(cleanAll, parsedStart.epochMs, {
+        waveSize: body.waveSize || body.emailsPerWave || body.batchSizePerTick || 14,
+        waveSizeJitter: body.waveSizeJitter ?? 1,
+        waveIntervalMinutes: body.waveIntervalMinutes || body.intervalMinutes || 15
       });
     }
 
-    if (normalizedLeads.length === 0) {
-      return jsonResp({ success: false, ok: false, error: "No valid recipient emails found in schedule payload." }, 400);
+    if (builtWaves.length === 0) {
+      return jsonResp({ success: false, ok: false, error: "No valid recipient emails found for waves." }, 400);
     }
 
-    const id = body.id || body.campaignId || `cmp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const template = { ...(body.template || {}) };
-    if (body.senderEmail && !template.senderEmail) {
-      template.senderEmail = body.senderEmail;
+    if (body.senderEmail && !template.senderEmail) template.senderEmail = body.senderEmail;
+    if (template.banner1Url?.startsWith("data:")) {
+      template.banner1Url = (await compressImage(template.banner1Url)).url;
+    }
+    if (template.banner2Url?.startsWith("data:")) {
+      template.banner2Url = (await compressImage(template.banner2Url)).url;
     }
 
-    // Compress banners once if huge base64 strings were sent
-    if (template.banner1Url && template.banner1Url.startsWith("data:")) {
-      const c1 = await compressImage(template.banner1Url);
-      template.banner1Url = c1.url;
-    }
-    if (template.banner2Url && template.banner2Url.startsWith("data:")) {
-      const c2 = await compressImage(template.banner2Url);
-      template.banner2Url = c2.url;
-    }
-
-    // Split leads into 250-lead KV chunks so even 10,000+ lead bundles stay well under KV's 25MB limit
-    const chunkCount = Math.ceil(normalizedLeads.length / LEADS_PER_KV_CHUNK);
-    for (let cIdx = 0; cIdx < chunkCount; cIdx++) {
-      const slice = normalizedLeads.slice(cIdx * LEADS_PER_KV_CHUNK, (cIdx + 1) * LEADS_PER_KV_CHUNK);
-      await kv.put(`${CAMPAIGN_CHUNK_PREFIX}${id}:${cIdx}`, JSON.stringify(slice));
+    const waveSummaries = [];
+    let totalLeadsCount = 0;
+    for (const w of builtWaves) {
+      const { leads: waveLeads, ...summary } = w;
+      totalLeadsCount += waveLeads.length;
+      waveSummaries.push(summary);
+      await kv.put(`${WAVE_KV_PREFIX}${id}:${w.waveNumber}`, JSON.stringify(w));
     }
 
     const campaignMeta = {
@@ -2087,19 +2253,17 @@ async function handleScheduleManagementRoute(request, env) {
       status: "pending",
       template,
       rotateSenders: Boolean(body.rotateSenders ?? true),
-      pacingDelayMs: Math.max(300, Number(body.pacingDelayMs) || 1800),
-      batchSizePerTick: Math.min(Math.max(Number(body.batchSizePerTick) || 12, 1), 25),
-      pauseAfterFirstBatch: Boolean(body.pauseAfterFirstBatch),
+      pacingDelayMs: Math.max(300, Number(body.pacingDelayMs) || 2000),
+      pauseAfterFirstWave: Boolean(body.pauseAfterFirstWave || body.pauseAfterFirstBatch),
       attachments: body.attachments || [],
-      scheduledAtInput: rawSchedule,
-      scheduledAtEpochMs: parsedTime.epochMs,
-      scheduledAtCentralLabel: parsedTime.centralLabel,
-      totalLeads: normalizedLeads.length,
-      chunkCount,
-      activeChunkIndex: 0,
+      scheduledAtEpochMs: waveSummaries[0].scheduledAtEpochMs,
+      scheduledAtCentralLabel: waveSummaries[0].triggersAtCentral,
+      totalLeads: totalLeadsCount,
+      totalWaves: waveSummaries.length,
       sentCount: 0,
       failedCount: 0,
       lockExpiresAt: 0,
+      waves: waveSummaries,
       createdAtUtc: new Date().toISOString(),
       updatedAtUtc: new Date().toISOString()
     };
@@ -2111,10 +2275,10 @@ async function handleScheduleManagementRoute(request, env) {
       ok: true,
       id,
       campaignId: id,
-      totalLeads: normalizedLeads.length,
-      chunkCount,
-      triggersAtCentral: parsedTime.centralLabel,
-      triggersAtEpochMs: parsedTime.epochMs
+      totalLeads: totalLeadsCount,
+      totalWaves: waveSummaries.length,
+      triggersAtCentral: waveSummaries[0].triggersAtCentral,
+      waves: waveSummaries
     });
   }
 
@@ -2142,7 +2306,8 @@ async function runScheduledCentralTimeCron(env) {
     if (
       campaign.status === "completed" ||
       campaign.status === "stopped" ||
-      campaign.status === "paused_for_review"
+      campaign.status === "paused_for_review" ||
+      campaign.status === "uploading_waves"
     ) {
       continue;
     }
@@ -2151,90 +2316,104 @@ async function runScheduledCentralTimeCron(env) {
       continue;
     }
 
-    if (now < campaign.scheduledAtEpochMs) {
-      continue;
-    }
+    const dueWaveSummary = (campaign.waves || []).find(
+      (w) => (w.status === "pending" || w.status === "processing") && now >= w.scheduledAtEpochMs
+    );
+
+    if (!dueWaveSummary) continue;
 
     campaign.status = "processing";
+    dueWaveSummary.status = "processing";
     campaign.lockExpiresAt = Date.now() + 90000;
     campaign.updatedAtUtc = new Date().toISOString();
     await kv.put(keyInfo.name, JSON.stringify(campaign));
 
-    let processedThisTick = 0;
-    let pendingRemaining = 0;
-    const batchCap = campaign.batchSizePerTick || 12;
-    const chunkCount = campaign.chunkCount || 0;
+    const waveKey = `${WAVE_KV_PREFIX}${campaign.id}:${dueWaveSummary.waveNumber}`;
+    const waveRecord = await kv.get(waveKey, "json");
+    if (!waveRecord || !Array.isArray(waveRecord.leads)) {
+      dueWaveSummary.status = "completed";
+      campaign.status = "pending";
+      campaign.lockExpiresAt = 0;
+      await kv.put(keyInfo.name, JSON.stringify(campaign));
+      continue;
+    }
 
-    for (let cIdx = 0; cIdx < chunkCount; cIdx++) {
-      const chunkKey = `${CAMPAIGN_CHUNK_PREFIX}${campaign.id}:${cIdx}`;
-      const chunkLeads = (await kv.get(chunkKey, "json")) || [];
-      let chunkModified = false;
+    console.log(
+      `[WAVE TRIGGERED] campaign=${campaign.id} "${dueWaveSummary.label}" scheduled="${dueWaveSummary.triggersAtCentral}" now="${formatEpochInCentral(Date.now())}"`
+    );
 
-      for (let i = 0; i < chunkLeads.length; i++) {
-        const lead = chunkLeads[i];
-        if (lead._status && lead._status !== "pending") continue;
+    let sentThisTick = 0;
+    const MAX_SENDS_PER_CRON_TICK = 20;
 
-        if (lead.sendAtCentral) {
-          const recTime = parseCentralTimeToEpochMs(lead.sendAtCentral);
-          if (Date.now() < recTime.epochMs) {
-            pendingRemaining++;
-            continue;
-          }
-        }
+    for (let i = 0; i < waveRecord.leads.length; i++) {
+      const lead = waveRecord.leads[i];
+      if (lead._status && lead._status !== "pending") continue;
 
-        if (processedThisTick >= batchCap) {
-          pendingRemaining++;
-          continue;
-        }
+      if (sentThisTick >= MAX_SENDS_PER_CRON_TICK) break;
 
-        if ((await kv.get(HARD_STOP_KEY)) === "true") {
-          if (chunkModified) await kv.put(chunkKey, JSON.stringify(chunkLeads));
-          campaign.status = "stopped";
-          campaign.lockExpiresAt = 0;
-          campaign.updatedAtUtc = new Date().toISOString();
-          await kv.put(keyInfo.name, JSON.stringify(campaign));
-          return;
-        }
-
-        const res = await dispatchSingleLeadWithExistingRouting(
-          lead,
-          campaign.template,
-          campaign.rotateSenders,
-          campaign.attachments,
-          senderAccounts,
-          env
-        );
-
-        if (res.ok) {
-          lead._status = "sent";
-          lead._sentAtUtc = new Date().toISOString();
-          lead._senderUsed = res.senderUsed;
-          campaign.sentCount = (campaign.sentCount || 0) + 1;
-        } else {
-          lead._status = "failed";
-          lead._error = res.error;
-          campaign.failedCount = (campaign.failedCount || 0) + 1;
-        }
-
-        chunkModified = true;
-        processedThisTick++;
-        campaign.lockExpiresAt = Date.now() + 90000;
-        campaign.updatedAtUtc = new Date().toISOString();
-
-        // Persist chunk + meta immediately so progress is never lost
-        await kv.put(chunkKey, JSON.stringify(chunkLeads));
+      if ((await kv.get(HARD_STOP_KEY)) === "true") {
+        waveRecord.status = "stopped";
+        dueWaveSummary.status = "stopped";
+        campaign.status = "stopped";
+        campaign.lockExpiresAt = 0;
+        await kv.put(waveKey, JSON.stringify(waveRecord));
         await kv.put(keyInfo.name, JSON.stringify(campaign));
+        console.warn(`[HARD STOP] Stopped "${dueWaveSummary.label}" at email #${i + 1}`);
+        return;
+      }
 
-        if (processedThisTick < batchCap && campaign.pacingDelayMs > 0) {
-          const jitteredDelay = Math.floor(campaign.pacingDelayMs + (Math.random() * 1000 - 300));
-          await new Promise((resolve) => setTimeout(resolve, Math.max(300, jitteredDelay)));
-        }
+      const res = await dispatchSingleLeadWithExistingRouting(
+        lead,
+        campaign.template,
+        campaign.rotateSenders,
+        campaign.attachments,
+        senderAccounts,
+        env
+      );
+
+      if (res.ok) {
+        lead._status = "sent";
+        lead._sentAtUtc = new Date().toISOString();
+        lead._senderUsed = res.senderUsed;
+        waveRecord.sentCount = (waveRecord.sentCount || 0) + 1;
+        dueWaveSummary.sentCount = waveRecord.sentCount;
+        campaign.sentCount = (campaign.sentCount || 0) + 1;
+      } else {
+        lead._status = "failed";
+        lead._error = res.error;
+        waveRecord.failedCount = (waveRecord.failedCount || 0) + 1;
+        dueWaveSummary.failedCount = waveRecord.failedCount;
+        campaign.failedCount = (campaign.failedCount || 0) + 1;
+      }
+
+      sentThisTick++;
+      campaign.lockExpiresAt = Date.now() + 90000;
+      campaign.updatedAtUtc = new Date().toISOString();
+
+      await kv.put(waveKey, JSON.stringify(waveRecord));
+      await kv.put(keyInfo.name, JSON.stringify(campaign));
+
+      if (i < waveRecord.leads.length - 1 && campaign.pacingDelayMs > 0) {
+        const jitteredDelay = Math.floor(campaign.pacingDelayMs + (Math.random() * 1000 - 300));
+        await new Promise((resolve) => setTimeout(resolve, Math.max(300, jitteredDelay)));
       }
     }
 
-    if (pendingRemaining === 0) {
+    const wavePendingLeft = waveRecord.leads.filter((l) => !l._status || l._status === "pending").length;
+    if (wavePendingLeft === 0) {
+      waveRecord.status = "completed";
+      dueWaveSummary.status = "completed";
+      console.log(`[WAVE COMPLETED] "${dueWaveSummary.label}" (${dueWaveSummary.sentCount}/${dueWaveSummary.totalEmails} sent)`);
+    } else {
+      waveRecord.status = "pending";
+      dueWaveSummary.status = "pending";
+    }
+    await kv.put(waveKey, JSON.stringify(waveRecord));
+
+    const anyWavesRemaining = (campaign.waves || []).some((w) => w.status === "pending" || w.status === "processing");
+    if (!anyWavesRemaining) {
       campaign.status = "completed";
-    } else if (campaign.pauseAfterFirstBatch && campaign.sentCount <= batchCap) {
+    } else if (campaign.pauseAfterFirstWave && dueWaveSummary.waveNumber === 1 && wavePendingLeft === 0) {
       campaign.status = "paused_for_review";
     } else {
       campaign.status = "pending";
