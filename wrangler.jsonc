@@ -5,5 +5,14 @@
   "compatibility_flags": ["nodejs_compat"],
   "observability": {
     "enabled": true
+  },
+  "r2_buckets": [
+    {
+      "binding": "B2C_BUCKET",
+      "bucket_name": "b2c-search-intelligence"
+    }
+  ],
+  "triggers": {
+    "crons": ["*/5 * * * *"]
   }
 }
