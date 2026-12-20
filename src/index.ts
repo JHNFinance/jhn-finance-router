@@ -4,7 +4,7 @@ export interface Env {
   // Amazon SES Credentials (set in Cloudflare Dashboard -> Variables and secrets)
   AWS_ACCESS_KEY_ID: string;
   AWS_SECRET_ACCESS_KEY: string;
-  AWS_REGION?: string; // Defaults to 'us-east-1' (or set to 'us-east-2' etc. if your SES identities live there)
+  AWS_REGION?: string; // Defaults to 'us-east-2' (Ohio)
   SES_CONFIGURATION_SET?: string;
 
   // Cloudflare R2 & KV
@@ -54,6 +54,7 @@ interface ScheduledCampaign {
   error?: string;
 }
 
+const DEFAULT_AWS_REGION = 'us-east-2'; // Ohio
 const PRIMARY_AUTHORIZED_EMAIL = 'insurance@jhnflife.net';
 const SECONDARY_AUTHORIZED_EMAIL = 'insurance@jhnfhealth.net';
 const TERTIARY_AUTHORIZED_EMAIL = 'jhnfinance@jacobhollingsworth.net';
@@ -410,7 +411,7 @@ function renderJhnEmailHtml(lead: any, template: Record<string, any> = {}, asset
 }
 
 // ============================================================================
-// AMAZON SES V2 HTTPS SENDER (via aws4fetch)
+// AMAZON SES V2 HTTPS SENDER (via aws4fetch — Ohio / us-east-2)
 // ============================================================================
 async function sendEmailViaSesV2(
   env: Env,
@@ -437,7 +438,7 @@ async function sendEmailViaSesV2(
     ? extractBareEmail(params.replyTo)
     : safeFromEmail;
 
-  const region = (env.AWS_REGION || 'us-east-1').trim();
+  const region = (env.AWS_REGION || DEFAULT_AWS_REGION).trim();
   const aws = new AwsClient({
     accessKeyId: env.AWS_ACCESS_KEY_ID.trim(),
     secretAccessKey: env.AWS_SECRET_ACCESS_KEY.trim(),
@@ -645,7 +646,7 @@ export default {
         ok: true,
         service: 'jhn-finance-router',
         sesConfigured: Boolean(env.AWS_ACCESS_KEY_ID && env.AWS_SECRET_ACCESS_KEY),
-        region: env.AWS_REGION || 'us-east-1',
+        region: (env.AWS_REGION || DEFAULT_AWS_REGION).trim(),
         kvBound: Boolean(env.SCHEDULED_CAMPAIGNS),
         r2EndpointConfigured: Boolean(env.R2_ENDPOINT),
         totalSenders: ALL_SENDERS.length,
