@@ -1838,19 +1838,25 @@ export default {
         body?.clientName || body?.fullName || body?.name || 'Valued Client'
       ).trim();
       const brokerName = String(body?.brokerName || 'Your JHN Finance Broker').trim();
-      const portalUrl = String(
-        body?.portalUrl || body?.accountUrl || 'https://jhnfinance.net'
-      ).trim();
+
+      const defaultPortalUrl = 'https://jhnfinance.net/your-jhn-finance/portal';
+      const rawPortalUrl = String(body?.portalUrl || body?.accountUrl || '').trim();
+      const portalUrl =
+        !rawPortalUrl || /^https?:\/\/(www\.)?jhnfinance\.net\/?$/i.test(rawPortalUrl)
+          ? defaultPortalUrl
+          : rawPortalUrl;
+
       const messagePreview = body?.messagePreview
         ? String(body.messagePreview).trim().slice(0, 280)
         : '';
 
-      const picked = await pickRotatedSender(env, {
-        recipientEmail,
-        preferredSenderEmail: PRIMARY_AUTHORIZED_EMAIL,
-        rotate: false,
-      });
-      const senderEmail = picked.sender?.email || PRIMARY_AUTHORIZED_EMAIL;
+      const referenceId = String(
+        body?.referenceId ||
+          body?.threadId ||
+          `JHN-MSG-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`
+      ).trim();
+
+      const transactionalSender = getJhnFinanceReplyTo(env);
       const unsubUrl = await buildUnsubscribePortalUrl(env, recipientEmail);
 
       const subject =
@@ -1862,32 +1868,41 @@ export default {
         brokerName,
         portalUrl,
         messagePreview,
+        referenceId,
         unsubscribeUrl: unsubUrl,
       });
 
       const text = [
+        'JHN Finance | Simple Plan Solutions — Status: Confidential',
+        '',
         `Hi ${clientName},`,
         '',
-        `Please Check Your JHN Finance Account. ${brokerName} has left a secure message for you.`,
-        messagePreview ? `\nPreview: ${messagePreview}` : '',
+        `Please Check Your JHN Finance Portal. ${brokerName} has left a new secure message in your Your JHN Finance account.`,
+        messagePreview ? `\nMessage preview: ${messagePreview}` : '',
         '',
-        `View your message: ${portalUrl}`,
+        `Sign in to Your JHN Finance Portal to read and reply securely: ${portalUrl}`,
+        '',
+        'Main Line: (612) 268-1231',
+        `Reference ID: ${referenceId}`,
         '',
         '---',
-        'JHN FINANCE · PO Box 27503, Golden Valley, MN 55427 · (612) 268-1231',
+        'A+ Rated Better Business Bureau Company | Finance & Commerce Featured',
+        'Jacob Hollingsworth Network Corporation, DBA JHN FINANCE · NIPR NPN: 20403215 · MN License: 40816854 · MO License: 3003313411',
+        `Unsubscribe: ${unsubUrl}`,
       ]
         .filter(Boolean)
         .join('\n');
 
       const sent = await sendEmailViaSesV2(env, {
-        fromName: 'JHN Finance',
-        fromEmail: senderEmail,
-        replyTo: getJhnFinanceReplyTo(env),
+        fromName: 'Your JHN Finance',
+        fromEmail: transactionalSender,
+        replyTo: transactionalSender,
         to: recipientEmail,
         subject,
         html,
         text,
         includeUnsubscribeHeaders: false,
+        allowTransactionalJhnFinanceDomain: true,
       });
 
       if (!sent.ok) {
