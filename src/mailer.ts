@@ -569,7 +569,6 @@ export function resolveMergeTags(
     .replace(/\{\{lastPreface\}\}/g, lastPref)
     .replace(/\{\{touchNumber\}\}/g, touchNum);
 }
-
 export function renderJhnEmailHtml(
   lead: any,
   template: Record<string, any> = {},
@@ -1260,6 +1259,70 @@ export function renderExchangeBrokerAlertHtml(params: {
       }
     </div>
   </div>
+</body>
+</html>`;
+}
+
+export function renderBrokerMessageAlertHtml(params: {
+  clientName: string;
+  brokerName: string;
+  portalUrl: string;
+  messagePreview?: string;
+  unsubscribeUrl?: string;
+}): string {
+  const clientName = escapeHtml(params.clientName || 'Valued Client');
+  const brokerName = escapeHtml(params.brokerName || 'Your JHN Finance Broker');
+  const portalUrl = escapeHtml(params.portalUrl || 'https://jhnfinance.net');
+  const unsub = escapeHtml(params.unsubscribeUrl || 'https://jhnfinance.net/subscriptions');
+  const previewLine = params.messagePreview
+    ? `<p style="margin:0 0 18px 0;font-size:13.5px;color:#475569;line-height:1.6;padding:12px 16px;background:#f8fafc;border-left:3px solid #7c3aed;border-radius:6px;">${escapeHtml(
+        params.messagePreview
+      )}</p>`
+    : '';
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /></head>
+<body style="margin:0;padding:24px 12px;background-color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;width:100%;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
+          <tr>
+            <td style="background:#0f172a;padding:20px 26px;text-align:left;">
+              <div style="font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#a5b4fc;">JHN Finance &middot; Secure Client Portal</div>
+              <div style="font-size:19px;font-weight:800;color:#ffffff;margin-top:4px;">New Secure Message from Your Broker</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:26px;">
+              <p style="margin:0 0 12px 0;font-size:15px;font-weight:700;color:#0f172a;">Hi ${clientName},</p>
+              <p style="margin:0 0 18px 0;font-size:14.5px;line-height:1.65;color:#1e293b;">
+                <strong>Please Check Your JHN Finance Account.</strong> ${brokerName} has left a secure message for you.
+              </p>
+              ${previewLine}
+              <div style="text-align:center;margin:24px 0 12px 0;">
+                <a href="${portalUrl}" target="_blank" style="display:inline-block;background-color:#4f46e5;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;padding:13px 32px;border-radius:999px;">
+                  View Secure Message
+                </a>
+              </div>
+              <p style="margin:14px 0 0 0;font-size:11.5px;color:#64748b;text-align:center;">
+                For your privacy, please sign in to your JHN Finance account to read and reply securely.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:18px 24px 24px 24px;border-top:1px solid #e2e8f0;background:#f8fafc;font-size:10.5px;line-height:1.6;color:#64748b;text-align:center;">
+              <div><strong>JHN FINANCE</strong> &middot; PO Box 27503, Golden Valley, MN 55427</div>
+              <div style="margin-top:3px;"><a href="tel:6122681231" style="color:#475569;text-decoration:none;">(612) 268-1231</a> &middot; <a href="mailto:insurance@jhnflife.net" style="color:#475569;text-decoration:none;">insurance@jhnflife.net</a></div>
+              <div style="margin-top:6px;font-size:10px;color:#94a3b8;">Jacob Hollingsworth Network Corporation, DBA JHN FINANCE &middot; NIPR NPN: 20403215 &middot; MN License: 40816854 &middot; MO License: 40816854</div>
+              <div style="margin-top:8px;"><a href="${unsub}" target="_blank" style="color:#475569;text-decoration:underline;">Manage Preferences</a></div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>`;
 }
