@@ -44,6 +44,7 @@ import {
   normalizeOfficialSenderEmail,
   pickRotatedSender,
   renderB2cOtpEmailHtml,
+  renderBrokerMessageAlertHtml,
   renderExchangeApplicantHtml,
   renderExchangeBrokerAlertHtml,
   renderJhnEmailHtml,
@@ -1283,7 +1284,6 @@ async function streamToUint8Array(stream: ReadableStream<Uint8Array>): Promise<U
   }
   return combined;
 }
-
 // ============================================================================
 // MAIN CLOUDFLARE WORKER EXPORT (HTTP + CRON + NATIVE EMAIL ROUTING)
 // ============================================================================
@@ -1794,6 +1794,117 @@ export default {
           senderUsed,
           brokerNotified,
           screeningUrl: brokerOnly ? null : screeningUrl,
+        },
+        200,
+        origin
+      );
+    }
+
+    // ------------------------------------------------------------------------
+    // 4B. SECURE PORTAL -> BROKER-TO-CLIENT MESSAGE EMAIL ALERT WEBHOOK
+    // ------------------------------------------------------------------------
+    if (pathname === '/api/webhook/broker-message' && method === 'POST') {
+      const body: any = await request.json().catch(() => ({}));
+      const expectedSecret = (
+        (env as any).BROKER_MESSAGE_WEBHOOK_SECRET ||
+        env.EXCHANGE_WEBHOOK_SECRET ||
+        ''
+      ).trim();
+      if (expectedSecret) {
+        const provided = String(
+          request.headers.get('x-webhook-secret') || body?.webhookSecret || ''
+        ).trim();
+        if (!timingSafeStrEqual(expectedSecret, provided)) {
+          return jsonResponse(
+            { ok: false, error: 'Invalid broker message webhook secret.' },
+            401,
+            origin
+          );
+        }
+      }
+
+      const recipientEmail = extractCanonicalEmail(
+        body?.to || body?.email || body?.recipientEmail || body?.clientEmail || ''
+      );
+      if (!recipientEmail || !recipientEmail.includes('@')) {
+        return jsonResponse(
+          { ok: false, error: 'Valid recipient email is required.' },
+          400,
+          origin
+        );
+      }
+
+      const clientName = String(
+        body?.clientName || body?.fullName || body?.name || 'Valued Client'
+      ).trim();
+      const brokerName = String(body?.brokerName || 'Your JHN Finance Broker').trim();
+      const portalUrl = String(
+        body?.portalUrl || body?.accountUrl || 'https://jhnfinance.net'
+      ).trim();
+      const messagePreview = body?.messagePreview
+        ? String(body.messagePreview).trim().slice(0, 280)
+        : '';
+
+      const picked = await pickRotatedSender(env, {
+        recipientEmail,
+        preferredSenderEmail: PRIMARY_AUTHORIZED_EMAIL,
+        rotate: false,
+      });
+      const senderEmail = picked.sender?.email || PRIMARY_AUTHORIZED_EMAIL;
+      const unsubUrl = await buildUnsubscribePortalUrl(env, recipientEmail);
+
+      const subject =
+        String(body?.subject || '').trim() ||
+        'Please Check Your JHN Finance Account — New Message from Your Broker';
+
+      const html = renderBrokerMessageAlertHtml({
+        clientName,
+        brokerName,
+        portalUrl,
+        messagePreview,
+        unsubscribeUrl: unsubUrl,
+      });
+
+      const text = [
+        `Hi ${clientName},`,
+        '',
+        `Please Check Your JHN Finance Account. ${brokerName} has left a secure message for you.`,
+        messagePreview ? `\nPreview: ${messagePreview}` : '',
+        '',
+        `View your message: ${portalUrl}`,
+        '',
+        '---',
+        'JHN FINANCE · PO Box 27503, Golden Valley, MN 55427 · (612) 268-1231',
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const sent = await sendEmailViaSesV2(env, {
+        fromName: 'JHN Finance',
+        fromEmail: senderEmail,
+        replyTo: getJhnFinanceReplyTo(env),
+        to: recipientEmail,
+        subject,
+        html,
+        text,
+        includeUnsubscribeHeaders: false,
+      });
+
+      if (!sent.ok) {
+        return jsonResponse(
+          { ok: false, error: sent.error || 'Failed to send broker message alert.' },
+          502,
+          origin
+        );
+      }
+
+      return jsonResponse(
+        {
+          ok: true,
+          sent: true,
+          to: recipientEmail,
+          senderUsed: sent.senderUsed,
+          messageId: sent.messageId || null,
         },
         200,
         origin
