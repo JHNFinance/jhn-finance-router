@@ -307,7 +307,7 @@ export function getSubscriptionPortalBaseUrl(): string {
   return 'https://jhnfinance.net/subscriptions';
 }
 
-// Blocks @jhnfinance.net from outbound From headers (reserved strictly for login & Reply-To inbox)
+// Blocks @jhnfinance.net from outbound marketing From headers (reserved for transactional portal & Reply-To inbox)
 export function isLegacyJhnFinanceDomain(raw?: string | null): boolean {
   if (!raw) return false;
   const str = String(raw).trim();
@@ -1268,57 +1268,129 @@ export function renderBrokerMessageAlertHtml(params: {
   brokerName: string;
   portalUrl: string;
   messagePreview?: string;
+  referenceId?: string;
   unsubscribeUrl?: string;
 }): string {
   const clientName = escapeHtml(params.clientName || 'Valued Client');
   const brokerName = escapeHtml(params.brokerName || 'Your JHN Finance Broker');
-  const portalUrl = escapeHtml(params.portalUrl || 'https://jhnfinance.net');
+  const portalUrl = escapeHtml(
+    params.portalUrl || 'https://jhnfinance.net/your-jhn-finance/portal'
+  );
   const unsub = escapeHtml(params.unsubscribeUrl || 'https://jhnfinance.net/subscriptions');
-  const previewLine = params.messagePreview
-    ? `<p style="margin:0 0 18px 0;font-size:13.5px;color:#475569;line-height:1.6;padding:12px 16px;background:#f8fafc;border-left:3px solid #7c3aed;border-radius:6px;">${escapeHtml(
-        params.messagePreview
-      )}</p>`
+  const refId = escapeHtml(
+    params.referenceId || `JHN-MSG-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`
+  );
+  const previewBlock = params.messagePreview
+    ? `<div style="margin:18px auto 22px auto;max-width:460px;padding:13px 16px;background-color:#f8fafc;border:1px solid #e2e8f0;border-left:3px solid #4f46e5;border-radius:8px;font-size:13.5px;color:#334155;line-height:1.6;text-align:left;">
+        ${escapeHtml(params.messagePreview)}
+      </div>`
     : '';
 
   return `<!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /></head>
-<body style="margin:0;padding:24px 12px;background-color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>New Secure Message — Your JHN Finance</title>
+</head>
+<body style="margin:0;padding:24px 12px;background-color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;-webkit-text-size-adjust:100%;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" align="center" style="background-color:#ffffff;">
     <tr>
       <td align="center">
-        <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;width:100%;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;margin:0 auto;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+
+          <!-- Signature JHN Finance Header Row -->
           <tr>
-            <td style="background:#0f172a;padding:20px 26px;text-align:left;">
-              <div style="font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#a5b4fc;">JHN Finance &middot; Secure Client Portal</div>
-              <div style="font-size:19px;font-weight:800;color:#ffffff;margin-top:4px;">New Secure Message from Your Broker</div>
+            <td style="padding:20px 28px 16px 28px;border-bottom:1px solid #e2e8f0;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="left" style="font-size:14px;font-weight:800;color:#0f172a;letter-spacing:-0.1px;">
+                    JHN Finance | Simple Plan Solutions
+                  </td>
+                  <td align="right" style="font-size:11.5px;font-weight:600;color:#64748b;">
+                    Status: Confidential
+                  </td>
+                </tr>
+              </table>
             </td>
           </tr>
+
+          <!-- Centered Your JHN Finance Secure Portal Message Body -->
           <tr>
-            <td style="padding:26px;">
-              <p style="margin:0 0 12px 0;font-size:15px;font-weight:700;color:#0f172a;">Hi ${clientName},</p>
-              <p style="margin:0 0 18px 0;font-size:14.5px;line-height:1.65;color:#1e293b;">
-                <strong>Please Check Your JHN Finance Account.</strong> ${brokerName} has left a secure message for you.
+            <td align="center" style="padding:28px 28px 24px 28px;text-align:center;">
+              <div style="display:inline-block;padding:4px 12px;border-radius:999px;background-color:#f1f5f9;border:1px solid #e2e8f0;font-size:10.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#4f46e5;margin-bottom:14px;">
+                Your JHN Finance &middot; Secure Client Portal
+              </div>
+
+              <h1 style="margin:0 0 12px 0;font-size:22px;font-weight:800;color:#0f172a;line-height:1.3;text-align:center;">
+                New Secure Message from Your Broker
+              </h1>
+
+              <p style="margin:0 auto 10px auto;max-width:480px;font-size:15px;font-weight:700;color:#0f172a;text-align:center;">
+                Hi ${clientName},
               </p>
-              ${previewLine}
-              <div style="text-align:center;margin:24px 0 12px 0;">
-                <a href="${portalUrl}" target="_blank" style="display:inline-block;background-color:#4f46e5;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;padding:13px 32px;border-radius:999px;">
-                  View Secure Message
+
+              <p style="margin:0 auto 18px auto;max-width:480px;font-size:14.5px;line-height:1.65;color:#334155;text-align:center;">
+                <strong>Please Check Your JHN Finance Portal.</strong> ${brokerName} has left a new secure message in your <strong>Your JHN Finance</strong> account.
+              </p>
+
+              ${previewBlock}
+
+              <div style="margin:24px 0 16px 0;text-align:center;">
+                <a href="${portalUrl}" target="_blank" style="display:inline-block;background-color:#4f46e5;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;padding:13px 32px;border-radius:999px;letter-spacing:0.2px;">
+                  Sign In to Your JHN Finance Portal &rarr;
                 </a>
               </div>
-              <p style="margin:14px 0 0 0;font-size:11.5px;color:#64748b;text-align:center;">
-                For your privacy, please sign in to your JHN Finance account to read and reply securely.
+
+              <p style="margin:0 auto 22px auto;max-width:460px;font-size:12px;line-height:1.6;color:#64748b;text-align:center;">
+                Use the button above to sign in directly to your <strong>Your JHN Finance</strong> portal and read or reply to your broker securely.
               </p>
+
+              <!-- Direct Line & Reference ID Block (Matches Your JHN Finance Standard) -->
+              <div style="margin:0 auto;max-width:480px;padding-top:18px;border-top:1px solid #e2e8f0;text-align:center;">
+                <p style="margin:0 0 6px 0;font-size:12px;color:#475569;">
+                  If you need immediate assistance, contact our office directly:
+                </p>
+                <p style="margin:0 0 10px 0;font-size:14px;font-weight:800;color:#0f172a;">
+                  Main Line: <a href="tel:6122681231" style="color:#0f172a;text-decoration:none;">(612) 268-1231</a>
+                </p>
+                <p style="margin:0 0 10px 0;font-size:11px;color:#94a3b8;">
+                  Reference ID: ${refId}
+                </p>
+                <p style="margin:0;font-size:10.5px;line-height:1.5;color:#94a3b8;">
+                  Please note that unsubscribing from email may disable Your JHN Finance portal notifications until subscription is requested again via Your JHN Finance or direct request.
+                </p>
+              </div>
             </td>
           </tr>
+
+          <!-- Signature JHN Finance Centered Footer -->
           <tr>
-            <td align="center" style="padding:18px 24px 24px 24px;border-top:1px solid #e2e8f0;background:#f8fafc;font-size:10.5px;line-height:1.6;color:#64748b;text-align:center;">
-              <div><strong>JHN FINANCE</strong> &middot; PO Box 27503, Golden Valley, MN 55427</div>
-              <div style="margin-top:3px;"><a href="tel:6122681231" style="color:#475569;text-decoration:none;">(612) 268-1231</a> &middot; <a href="mailto:insurance@jhnflife.net" style="color:#475569;text-decoration:none;">insurance@jhnflife.net</a></div>
-              <div style="margin-top:6px;font-size:10px;color:#94a3b8;">Jacob Hollingsworth Network Corporation, DBA JHN FINANCE &middot; NIPR NPN: 20403215 &middot; MN License: 40816854 &middot; MO License: 40816854</div>
-              <div style="margin-top:8px;"><a href="${unsub}" target="_blank" style="color:#475569;text-decoration:underline;">Manage Preferences</a></div>
+            <td align="center" style="padding:20px 28px 26px 28px;border-top:1px solid #e2e8f0;background-color:#ffffff;text-align:center;">
+              <div style="max-width:520px;margin:0 auto;font-size:10.5px;line-height:1.65;color:#64748b;text-align:center;">
+                <p style="margin:0 0 12px 0;font-size:11px;font-weight:600;color:#475569;">
+                  A+ Rated Better Business Bureau Company | Finance &amp; Commerce Featured
+                </p>
+
+                <p style="margin:0 0 10px 0;">
+                  Jacob Hollingsworth Network Corporation, DBA JHN FINANCE is a registered Agency with the National Insurance Producer Registry (NIPR) National Producer Number: 20403215.
+                </p>
+
+                <p style="margin:0 0 10px 0;">
+                  Jacob Hollingsworth Network Corporation, DBA JHN FINANCE is a Registered Residential Insurance Agency in the state of Minnesota and Non-Residential Agency in the state of Missouri. Minnesota License Number: 40816854. Missouri License Number: 3003313411.
+                </p>
+
+                <p style="margin:0 0 14px 0;">
+                  JHN EXCLUSIVE&trade; Logo is the exclusive property Trademark of Jacob Hollingsworth Network Corporation in the state of Minnesota, and may not be used, distributed, or otherwise commercialized without the expressed written consent of Jacob Hollingsworth Network Corporation, or Jacob L. Hollingsworth.
+                </p>
+
+                <p style="margin:0;">
+                  <a href="${unsub}" target="_blank" style="color:#4f46e5;text-decoration:underline;font-weight:600;">Unsubscribe</a>
+                </p>
+              </div>
             </td>
           </tr>
+
         </table>
       </td>
     </tr>
@@ -1411,10 +1483,18 @@ export async function sendEmailViaSesV2(
     campaignId?: string;
     inReplyTo?: string;
     includeUnsubscribeHeaders?: boolean;
+    allowTransactionalJhnFinanceDomain?: boolean;
     attachments?: OutboundAttachment[];
   }
 ): Promise<SesSendResult> {
-  const safeFromEmail = normalizeOfficialSenderEmail(params.fromEmail);
+  const bareRequestedFrom = extractCanonicalEmail(params.fromEmail);
+  const safeFromEmail =
+    params.allowTransactionalJhnFinanceDomain &&
+    bareRequestedFrom &&
+    /@jhnfinance\.net$/i.test(bareRequestedFrom)
+      ? bareRequestedFrom
+      : normalizeOfficialSenderEmail(params.fromEmail);
+
   const centralReplyTo = getJhnFinanceReplyTo(env);
   const explicitReplyTo = params.replyTo ? extractCanonicalEmail(params.replyTo) : '';
   const safeReplyTo =
